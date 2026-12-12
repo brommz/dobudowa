@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BIM/CAD 3D + 2D — Projekt Instalacji Elektrycznej i Klimatyzacji</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        #app-viewport {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.7);
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+        }
+        .tab-btn {
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            border-color: #60a5fa;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+        }
+        .cam-btn {
+            transition: all 0.18s ease;
+        }
+        .cam-btn:hover {
+            transform: translateY(-1px);
+        }
+        .cam-btn.active {
+            background: rgba(37, 99, 235, 0.35);
+            border-color: #60a5fa;
+            color: #ffffff;
+        }
+        .label-3d {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(15, 23, 42, 0.88);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            transition: opacity 0.15s;
+        }
+        .label-3d.elec {
+            border-color: rgba(59, 130, 246, 0.75);
+            color: #bfdbfe;
+        }
+        .label-3d.light {
+            border-color: rgba(245, 158, 11, 0.75);
+            color: #fde68a;
+        }
+        .label-3d.hvac {
+            border-color: rgba(6, 182, 212, 0.8);
+            color: #a5f3fc;
+        }
+        .label-axis {
+            width: 22px;
+            height: 22px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1e293b;
+            border: 1.5px solid #f8fafc;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 10px;
+        }
+        /* Kontener rysunków technicznych 2D */
+        .cad-viewport {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+            background-size: 24px 24px;
+            cursor: grab;
+        }
+        .cad-viewport:active {
+            cursor: grabbing;
+        }
+        .cad-clickable {
+            cursor: pointer;
+            transition: filter 0.15s ease;
+        }
+        .cad-clickable:hover {
+            filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.85));
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="app-viewport">
+        <!-- GÓRNY PASEK NAWIGACJI Z ZAKŁADKAMI 3D / 2D -->
+        <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <!-- Tytuł projektu i strony świata -->
+            <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <div>
+                        <h1 class="text-xs sm:text-sm font-bold tracking-wide text-white">PROJEKT BIM/CAD — INSTALACJE I DACH KATEDRALNY</h1>
+                        <p class="text-[11px] text-slate-300">9,92 × 5,70 m | Jadalnia 27,5 m² (stół 12 os.) + Sypialnia 14,9 m² | Okno SW</p>
+                    </div>
+                </div>
+                <div class="hidden xl:flex items-center gap-1.5 pl-3 border-l border-slate-700 text-[11px]">
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 font-medium">GK 12° + 9 jętek</span>
+                    <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-medium">Multisplit 3,5+2,5 kW</span>
+                    <span class="px-2 py-0.5 rounded bg-blue-500/20 border border-blue-400/40 text-blue-200 font-medium">G1–G14 + R1</span>
+                </div>
+            </div>
+
+            <!-- Zakładki widoków (3D + 3 widoki 2D CAD) -->
+            <nav class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto overflow-x-auto max-w-full">
+                <button data-tab="view-3d" class="tab-btn active px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                    1. Model 3D (BIM)
+                </button>
+                <button data-tab="view-plan" class="tab-btn px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                    2. Rzut Parteru 2D
+                </button>
+                <button data-tab="view-sec-aa" class="tab-btn px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                    3. Przekrój A-A (Podłużny)
+                </button>
+                <button data-tab="view-sec-bb" class="tab-btn px-3 py-1.5 rounded-xl border border-transparent text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l9-7 9 7v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7z"></path></svg>
+                    4. Przekrój B-B (Poprzeczny)
+                </button>
+            </nav>
+        </header>
+
+        <!-- ====================================================================== -->
+        <!-- WIDOK 1: INTERAKTYWNY MODEL 3D (THREE.JS)                              -->
+        <!-- ====================================================================== -->
+        <div id="view-3d" class="tab-content w-full h-full relative">
+            <div id="canvas-3d-container" class="w-full h-full"></div>
+            <div id="labels-3d-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+            <!-- Róża wiatrów 3D w lewym dolnym rogu -->
+            <div class="fixed bottom-4 left-4 z-20 glass-panel rounded-2xl p-3 flex items-center gap-3 pointer-events-auto">
+                <svg width="58" height="58" viewBox="0 0 100 100" class="shrink-0">
+                    <circle cx="50" cy="50" r="44" fill="rgba(15,23,42,0.7)" stroke="#475569" stroke-width="2"/>
+                    <circle cx="50" cy="50" r="32" fill="none" stroke="#334155" stroke-dasharray="3 3" stroke-width="1.5"/>
+                    <!-- Oś budynku obrócona tak, że dolna ściana A = SW (225°), górna ściana C = NE (45°) -->
+                    <g transform="rotate(-45 50 50)">
+                        <polygon points="50,8 56,50 50,44 44,50" fill="#ef4444"/>
+                        <polygon points="50,92 56,50 50,56 44,50" fill="#94a3b8"/>
+                        <polygon points="92,50 50,44 56,50 50,56" fill="#64748b"/>
+                        <polygon points="8,50 50,44 44,50 50,56" fill="#64748b"/>
+                        <text x="50" y="19" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="bold" transform="rotate(45 50 19)">N</text>
+                    </g>
+                    <text x="50" y="11" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">NE</text>
+                    <text x="50" y="96" text-anchor="middle" fill="#fbbf24" font-size="9" font-weight="bold">SW</text>
+                    <text x="10" y="53" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="bold">NW</text>
+                    <text x="90" y="53" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="bold">SE</text>
+                </svg>
+                <div class="text-[11px] leading-snug text-slate-300">
+                    <div class="font-semibold text-white">Orientacja wg stron świata:</div>
+                    <div>• Ściana A (Okno 180×120): <span class="text-amber-300 font-semibold">SW</span></div>
+                    <div>• Ściana C (Drzwi 180×210 + JZ): <span class="text-sky-300 font-semibold">NE</span></div>
+                    <div>• Ściana 1 (Okno 200×210): <span class="text-slate-200 font-semibold">NW</span> | Ściana 2 (Przejście 170): <span class="text-slate-200 font-semibold">SE</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====================================================================== -->
+        <!-- WIDOK 2: RZUT PARTERU 2D (SVG CAD + WYMIARY + INSTALACJE + LEGENDA)    -->
+        <!-- ====================================================================== -->
+        <div id="view-plan" class="tab-content hidden w-full h-full pt-16 pb-3 px-3 flex flex-col lg:flex-row gap-3">
+            <div id="plan-svg-wrapper" class="cad-viewport flex-1 rounded-2xl border border-slate-700 overflow-hidden relative shadow-2xl">
+                <div class="absolute top-3 left-3 z-10 bg-slate-900/90 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow">
+                    <span>RZUT PARTERU — PROJEKT INSTALACJI (SKALA 1:50)</span>
+                    <span class="text-slate-400 font-normal">| Kółko myszy: Zoom | Przeciągnij: Przesuń</span>
+                </div>
+                <div class="absolute bottom-3 left-3 z-10 flex gap-1.5">
+                    <button onclick="resetCadZoom('plan')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-white text-xs border border-slate-600">Resetuj widok</button>
+                </div>
+                <div id="plan-svg-target" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+        </div>
+
+        <!-- ====================================================================== -->
+        <!-- WIDOK 3: PRZEKRÓJ A-A (PODŁUŻNY PRZEZ JADALNIĘ I SYPIALNIĘ)            -->
+        <!-- ====================================================================== -->
+        <div id="view-sec-aa" class="tab-content hidden w-full h-full pt-16 pb-3 px-3 flex flex-col lg:flex-row gap-3">
+            <div id="secaa-svg-wrapper" class="cad-viewport flex-1 rounded-2xl border border-slate-700 overflow-hidden relative shadow-2xl">
+                <div class="absolute top-3 left-3 z-10 bg-slate-900/90 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow">
+                    <span>PRZEKRÓJ PODŁUŻNY A-A — JADALNIA (1/1) I SYPIALNIA (1/2)</span>
+                    <span class="text-slate-400 font-normal">| Dach katedralny GK + 9 jętek + Klimatyzacja JW1/JW2</span>
+                </div>
+                <div class="absolute bottom-3 left-3 z-10 flex gap-1.5">
+                    <button onclick="resetCadZoom('secaa')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-white text-xs border border-slate-600">Resetuj widok</button>
+                </div>
+                <div id="secaa-svg-target" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+        </div>
+
+        <!-- ====================================================================== -->
+        <!-- WIDOK 4: PRZEKRÓJ B-B (POPRZECZNY PRZEZ JADALNIĘ — STÓŁ I PRZEJŚCIE 170)-->
+        <!-- ====================================================================== -->
+        <div id="view-sec-bb" class="tab-content hidden w-full h-full pt-16 pb-3 px-3 flex flex-col lg:flex-row gap-3">
+            <div id="secbb-svg-wrapper" class="cad-viewport flex-1 rounded-2xl border border-slate-700 overflow-hidden relative shadow-2xl">
+                <div class="absolute top-3 left-3 z-10 bg-slate-900/90 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow">
+                    <span>PRZEKRÓJ POPRZECZNY B-B — JADALNIA (OŚ STOŁU 280×105 I PORTAL 170 CM)</span>
+                    <span class="text-slate-400 font-normal">| Skosy GK 12° + Jętki +3,22 m + Bufet G1/G2 + Rozdzielnica RN</span>
+                </div>
+                <div class="absolute bottom-3 left-3 z-10 flex gap-1.5">
+                    <button onclick="resetCadZoom('secbb')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-white text-xs border border-slate-600">Resetuj widok</button>
+                </div>
+                <div id="secbb-svg-target" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+        </div>
+
+        <!-- ====================================================================== -->
+        <!-- PRAWY PANEL STEROWANIA WARSTWAMI, KAMERAMI I INSPEKTOREM ELEMENTU      -->
+        <!-- ====================================================================== -->
+        <aside id="side-inspector" class="fixed top-20 right-3 z-20 w-80 max-h-[calc(100vh-5.75rem)] overflow-y-auto glass-panel rounded-2xl p-3.5 text-slate-100 transition-all duration-300">
+            
+            <!-- Karta wybranego elementu (Inspektor BIM) -->
+            <div id="inspector-card" class="mb-3.5 p-3 rounded-xl bg-gradient-to-br from-slate-800/90 to-slate-900/95 border border-blue-500/40 shadow-inner">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="insp-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30">Inspektor BIM</span>
+                    <span id="insp-height" class="font-mono-tech text-xs font-bold text-amber-300">h = —</span>
+                </div>
+                <h3 id="insp-title" class="text-xs font-bold text-white">Kliknij dowolny element instalacji</h3>
+                <p id="insp-circuit" class="text-[11px] text-cyan-300 font-mono-tech mt-0.5">Obwód: —</p>
+                <p id="insp-desc" class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+                    Kliknij gniazdo (G1–G14), włącznik (W1–W6), lampę, szynę na jętce, klimatyzator (JZ, JW1, JW2) lub rozdzielnicę w modelu 3D albo na rysunku 2D, aby wyświetlić dane montażowe.
+                </p>
+            </div>
+
+            <!-- Szybkie widoki kamery (aktywne w 3D) -->
+            <div id="cam-presets-box" class="mb-3.5">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Szybkie kamery 3D</h2>
+                <div class="grid grid-cols-1 gap-1">
+                    <button data-cam="exterior" class="cam-btn active text-left px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700 text-xs flex justify-between items-center">
+                        <span>1. Cały budynek + JZ (NE)</span>
+                        <span class="text-[10px] text-slate-400">Bryła</span>
+                    </button>
+                    <button data-cam="topopen" class="cam-btn text-left px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700 text-xs flex justify-between items-center">
+                        <span>2. Rzut 3D (Bez pokrycia dachu)</span>
+                        <span class="text-[10px] text-amber-300">Sufit GK + Jętki</span>
+                    </button>
+                    <button data-cam="dining" class="cam-btn text-left px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700 text-xs flex justify-between items-center">
+                        <span>3. Jadalnia 1/1 (Stół 12 os. + JW1)</span>
+                        <span class="text-[10px] text-emerald-300">27,5 m²</span>
+                    </button>
+                    <button data-cam="bedroom" class="cam-btn text-left px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700 text-xs flex justify-between items-center">
+                        <span>4. Sypialnia 1/2 (Okno SW + JW2)</span>
+                        <span class="text-[10px] text-emerald-300">14,9 m²</span>
+                    </button>
+                    <button data-cam="portal" class="cam-btn text-left px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700 text-xs flex justify-between items-center">
+                        <span>5. Przejście 170 cm + Bufet G1/G2 + RN</span>
+                        <span class="text-[10px] text-sky-300">Ściana SE</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Warstwy BIM/CAD (wspólne dla 3D i 2D!) -->
+            <div class="mb-3">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Warstwy modelu 3D i rysunków 2D</h2>
+                <div class="space-y-1.5 text-xs">
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-blue-950/40 border border-blue-500/30 hover:bg-blue-900/40 cursor-pointer">
+                        <span class="font-medium text-blue-200">Instalacja elektryczna (G1–G14, W1–W6, RN)</span>
+                        <input type="checkbox" id="chk-elec" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-amber-950/40 border border-amber-500/30 hover:bg-amber-900/40 cursor-pointer">
+                        <span class="font-medium text-amber-200">Oświetlenie (3×L, Szyny S1–S3, K1–K2)</span>
+                        <input type="checkbox" id="chk-light" checked class="w-4 h-4 accent-amber-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-cyan-950/40 border border-cyan-500/30 hover:bg-cyan-900/40 cursor-pointer">
+                        <span class="font-medium text-cyan-200">Klimatyzacja Multisplit (JZ, JW1, JW2 + rury)</span>
+                        <input type="checkbox" id="chk-hvac" checked class="w-4 h-4 accent-cyan-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Trasy kablowe w ścianach i nad GK</span>
+                        <input type="checkbox" id="chk-routes" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Umeblowanie (Stół 280×105 z 12 krzesłami)</span>
+                        <input type="checkbox" id="chk-furn" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Odsłonięte drewniane jętki (+3,22 m)</span>
+                        <input type="checkbox" id="chk-ties" checked class="w-4 h-4 accent-amber-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Zabudowa GK dachu katedralnego (12°)</span>
+                        <input type="checkbox" id="chk-gypsum" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Pokrycie dachu zewnętrzne</span>
+                        <input type="checkbox" id="chk-roof" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Półprzezroczyste ściany (X-Ray 3D)</span>
+                        <input type="checkbox" id="chk-xray-walls" class="w-4 h-4 accent-sky-400">
+                    </label>
+                    <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
+                        <span>Etykiety symboli i wysokości</span>
+                        <input type="checkbox" id="chk-labels" checked class="w-4 h-4 accent-blue-500">
+                    </label>
+                </div>
+            </div>
+
+            <div class="text-[10px] text-slate-400 border-t border-slate-700/70 pt-2">
+                Nawigacja 3D: LPM obrót • PPM przesuwanie • Scroll zoom • WSAD + Q/E spacer.
+            </div>
+        </aside>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ============================================================================
+        // 1. DOKŁADNA BAZA DANYCH ARCHITEKTONICZNYCH I INSTALACYJNYCH (SKALA 1:1)
+        // ============================================================================
+        // Układ osi 3D:
+        // X: szerokość budynku: lewa ściana 1 (NW) = -2.85 m (wew. -2.41 m), prawa ściana 2 (SE) = +2.85 m (wew. +2.41 m) -> szer. wew. = 4.82 m, zewn. = 5.70 m
+        // Y: wysokość: podłoga ±0.00 m, grunt -0.36 m, murłata +2.75 m, spód jętek +3.22 m, kalenica GK +3.70 m, kalenica zewn. +3.85 m
+        // Z: długość budynku: górna ściana C (NE) = -4.96 m (wew. -4.52 m), ściana działowa B = +1.30 m (grub. 0.24 m: od +1.18 do +1.42), dolna ściana A (SW) = +4.96 m (wew. +4.52 m)
+        //    -> Długość wew. Jadalni 1/1 = 1.18 - (-4.52) = 5.70 m (pow. 4.82 * 5.70 = 27.47 m2)
+        //    -> Długość wew. Sypialni 1/2 = 4.52 - 1.42 = 3.10 m (pow. 4.82 * 3.10 = 14.94 m2)
+        //    -> Łączna długość zewn. = 9.92 m
+
+        const BLDG = {
+            extMinX: -2.85, extMaxX: 2.85,
+            extMinZ: -4.96, extMaxZ: 4.96,
+            wallExt: 0.44,
+            intMinX: -2.41, intMaxX: 2.41, // 4.82 m
+            intMinZ: -4.52, intMaxZ: 4.52,
+            axisB_Z: 1.30,
+            partThick: 0.24,
+            partMinZ: 1.18, // koniec jadalni
+            partMaxZ: 1.42, // początek sypialni
+            wallSideH: 2.75,
+            pitchDeg: 12.0,
+            ridgeExtY: 3.85,
+            ridgeRafterTopY: 3.74,
+            rafterH: 0.16,
+            gypsumT: 0.025,
+            tieBottomY: 3.22,
+            tieH: 0.20,
+            tieW: 0.10
+        };
+
+        const PITCH_RAD = THREE.MathUtils.degToRad(BLDG.pitchDeg);
+        const TAN_PITCH = Math.tan(PITCH_RAD);
+
+        function getRafterTopY(x) {
+            return BLDG.ridgeRafterTopY - Math.abs(x) * TAN_PITCH;
+        }
+        function getGypsumBottomY(x) {
+            return getRafterTopY(x) - (BLDG.rafterH + BLDG.gypsumT) / Math.cos(PITCH_RAD);
+        }
+
+        // Baza wszystkich elementów instalacji elektrycznej i klimatyzacji (wspólna dla 3D i 2D!)
+        // Współrzędne (x, y, z) w metrach w układzie budynku
+        const MEP_ITEMS = [
+            // --- ROZDZIELNICE ---
+            {
+                id: 'RN', category: 'elec', type: 'panel',
+                title: 'Rozdzielnica Elektryczna (RN)',
+                heightLabel: 'h = 150 cm',
+                circuit: 'Zasilanie główne 5×10 mm² + 8 obwodów',
+                desc: 'Natynkowa/podtynkowa rozdzielnica 3×12 modułów na prawej ścianie SE w strefie bufetu (łatwy dostęp, z dala od drzwi tarasowych 180×210). Zawiera ochronnik przepięć B+C, różnicówki oraz zabezpieczenia B16/B10.',
+                x: 2.38, y: 1.50, z: -3.95, rotY: -Math.PI / 2
+            },
+            {
+                id: 'RCO', category: 'elec', type: 'co_panel',
+                title: 'Szafka Rozdzielacza Ogrzewania Podłogowego (RCO)',
+                heightLabel: 'h = 50 cm',
+                circuit: 'Obwód sterowania CO 3×1,5 mm²',
+                desc: 'Szafka rozdzielacza 4-obwodowego podłogówki z listwą sterującą siłownikami (strefa jadalnia 1/1 + strefa sypialnia 1/2).',
+                x: 2.38, y: 0.50, z: -3.95, rotY: -Math.PI / 2
+            },
+
+            // --- GNIAZDA JADALNIA 1/1 ---
+            {
+                id: 'G1', category: 'elec', type: 'socket',
+                title: 'G1 — Gniazdo podwójne 230V (Bufet lewe)',
+                heightLabel: 'h = 105 cm',
+                circuit: 'Obwód OB4 (Bufet/Kawa 3×2,5 mm² B16)',
+                desc: 'Gniazdo nad blatem komody/bufetu (wys. blatu 85 cm) na prawej ścianie SE — dedykowane pod ekspres ciśnieniowy, czajnik lub podgrzewacz potraw podczas przyjęć.',
+                x: 2.40, y: 1.05, z: -2.95, rotY: -Math.PI / 2
+            },
+            {
+                id: 'G2', category: 'elec', type: 'socket',
+                title: 'G2 — Gniazdo podwójne 230V + USB-C (Bufet prawe)',
+                heightLabel: 'h = 105 cm',
+                circuit: 'Obwód OB4 (Bufet/Kawa 3×2,5 mm² B16)',
+                desc: 'Drugie gniazdo nad blatem bufetu z ładowarką USB-C 45W.',
+                x: 2.40, y: 1.05, z: -1.65, rotY: -Math.PI / 2
+            },
+            {
+                id: 'G3', category: 'elec', type: 'socket',
+                title: 'G3 — Gniazdo podwójne 230V (Pod bufetem)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB3 (Gniazda ogólne 1/1)',
+                desc: 'Gniazdo gospodarcze za/pod komodą na prawej ścianie SE.',
+                x: 2.40, y: 0.30, z: -2.30, rotY: -Math.PI / 2
+            },
+            {
+                id: 'G4', category: 'elec', type: 'socket',
+                title: 'G4 — Gniazdo podwójne 230V (Przy przejściu 170 cm)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB3 (Gniazda ogólne 1/1)',
+                desc: 'Gniazdo przy otwartym portalu przejściowym 170 cm do drugiego budynku (odkurzacz, oświetlenie dekoracyjne).',
+                x: 2.40, y: 0.30, z: 0.98, rotY: -Math.PI / 2
+            },
+            {
+                id: 'G5', category: 'elec', type: 'socket',
+                title: 'G5 — Gniazdo podwójne 230V (Przy kanapie / fotelu)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB3 (Gniazda ogólne 1/1)',
+                desc: 'Gniazdo przy lewej ścianie NW obok narożnika i fotela (lampa stojąca, ładowarka).',
+                x: -2.40, y: 0.30, z: -1.45, rotY: Math.PI / 2
+            },
+            {
+                id: 'G6', category: 'elec', type: 'socket',
+                title: 'G6 — Gniazdo podwójne 230V (Strefa wypoczynku NW)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB3 (Gniazda ogólne 1/1)',
+                desc: 'Dodatkowe gniazdo przy narożniku na lewej ścianie NW.',
+                x: -2.40, y: 0.30, z: -3.75, rotY: Math.PI / 2
+            },
+            {
+                id: 'G7', category: 'elec', type: 'socket',
+                title: 'G7 — Gniazdo podwójne 230V (Ściana NE przy tarasie)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB3 (Gniazda ogólne 1/1)',
+                desc: 'Gniazdo na ścianie północno-wschodniej obok drzwi tarasowych 180×210.',
+                x: -0.65, y: 0.30, z: -4.51, rotY: 0
+            },
+            {
+                id: 'G8', category: 'elec', type: 'floor_socket',
+                title: 'G8 — Gniazdo podłogowe 2×230V + RJ45 (Pod stołem)',
+                heightLabel: 'h = 0 cm (posadzka)',
+                circuit: 'Obwód OB3 (Peszel w posadzce)',
+                desc: 'Mosiężna/stalowa puszka podłogowa zlicowana z posadzką centralnie pod stołem 280×105 cm (do raclette, fondue, laptopa).',
+                x: -0.15, y: 0.01, z: -1.65, rotY: 0
+            },
+
+            // --- GNIAZDA SYPIALNIA 1/2 ---
+            {
+                id: 'G9', category: 'elec', type: 'socket',
+                title: 'G9 — Gniazdo podwójne 230V + USB (Łóżko lewe)',
+                heightLabel: 'h = 68 cm',
+                circuit: 'Obwód OB5 (Gniazda 1/2)',
+                desc: 'Gniazdo nad lewą szafką nocną przy ścianie działowej B.',
+                x: -1.45, y: 0.68, z: 1.43, rotY: 0
+            },
+            {
+                id: 'G10', category: 'elec', type: 'socket',
+                title: 'G10 — Gniazdo podwójne 230V + USB (Łóżko prawe)',
+                heightLabel: 'h = 68 cm',
+                circuit: 'Obwód OB5 (Gniazda 1/2)',
+                desc: 'Gniazdo nad prawą szafką nocną przy ścianie działowej B.',
+                x: 0.65, y: 0.68, z: 1.43, rotY: 0
+            },
+            {
+                id: 'G11', category: 'elec', type: 'socket',
+                title: 'G11 — Gniazdo podwójne 230V (Pod biurkiem 1)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB5 (Gniazda 1/2)',
+                desc: 'Zasilanie komputera stacjonarnego / listwy pod blatem biurka (prawy dolny róg).',
+                x: 1.25, y: 0.30, z: 4.51, rotY: Math.PI
+            },
+            {
+                id: 'G12', category: 'elec', type: 'socket',
+                title: 'G12 — Gniazdo podwójne 230V + RJ45 (Pod biurkiem 2)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB5 + skrętka UTP kat.6',
+                desc: 'Drugie gniazdo pod biurkiem wraz z gniazdem internetowym RJ45.',
+                x: 2.05, y: 0.30, z: 4.51, rotY: Math.PI
+            },
+            {
+                id: 'G13', category: 'elec', type: 'socket',
+                title: 'G13 — Gniazdo podwójne 230V (Nad blatem biurka)',
+                heightLabel: 'h = 95 cm',
+                circuit: 'Obwód OB5 (Gniazda 1/2)',
+                desc: 'Wygodne gniazdo nad blatem biurka (wys. biurka 75 cm) pod lampkę i ładowarki.',
+                x: 2.40, y: 0.95, z: 4.05, rotY: -Math.PI / 2
+            },
+            {
+                id: 'G14', category: 'elec', type: 'socket',
+                title: 'G14 — Gniazdo podwójne 230V (Pod oknem SW 180×120)',
+                heightLabel: 'h = 30 cm',
+                circuit: 'Obwód OB5 (Gniazda 1/2)',
+                desc: 'Gniazdo pod parapetem okna południowo-zachodniego (hp=90 cm).',
+                x: -0.25, y: 0.30, z: 4.51, rotY: Math.PI
+            },
+            {
+                id: 'R1', category: 'elec', type: 'shutter',
+                title: 'R1 — Wypust zasilający pod roletę zewnętrzną SW',
+                heightLabel: 'h = 215 cm',
+                circuit: 'Obwód OB8 (Rolety / Zewnętrzne)',
+                desc: 'Przewód 4×1,5 mm² w górnym narożniku wnęki okna południowo-zachodniego 180×120 do napędu żaluzji fasadowej lub rolety zewnętrznej (ochrona przed słońcem SW).',
+                x: 0.52, y: 2.15, z: 4.51, rotY: Math.PI
+            },
+
+            // --- WŁĄCZNIKI ŚWIATŁA ---
+            {
+                id: 'W1', category: 'elec', type: 'switch',
+                title: 'W1 — Włącznik podwójny schodowy/krzyżowy (Wejście NE)',
+                heightLabel: 'h = 110 cm',
+                circuit: 'Obwód OB1 (Oświetlenie 1/1)',
+                desc: 'Sterowanie 3 lampami nad stołem (L1–L3) oraz szynami S1/S2 na jętkach przy drzwiach tarasowych NE 180×210.',
+                x: 2.15, y: 1.10, z: -4.51, rotY: 0
+            },
+            {
+                id: 'W2', category: 'elec', type: 'switch',
+                title: 'W2 — Włącznik podwójny schodowy (Przy drzwiach B)',
+                heightLabel: 'h = 110 cm',
+                circuit: 'Obwód OB1 (Oświetlenie 1/1)',
+                desc: 'Sterowanie oświetleniem jadalni przy wyjściu do sypialni 1/2.',
+                x: 0.85, y: 1.10, z: 1.17, rotY: Math.PI
+            },
+            {
+                id: 'W3', category: 'elec', type: 'switch',
+                title: 'W3 — Włącznik podwójny krzyżowy (Przy przejściu 170 cm SE)',
+                heightLabel: 'h = 110 cm',
+                circuit: 'Obwód OB1 (Oświetlenie 1/1)',
+                desc: 'Sterowanie oświetleniem jadalni bezpośrednio przy otwartym przejściu 170 cm z sąsiedniego budynku.',
+                x: 2.40, y: 1.10, z: -0.98, rotY: -Math.PI / 2
+            },
+            {
+                id: 'W4', category: 'elec', type: 'switch',
+                title: 'W4 — Włącznik schodowy (Wejście do Sypialni 1/2)',
+                heightLabel: 'h = 110 cm',
+                circuit: 'Obwód OB2 (Oświetlenie 1/2)',
+                desc: 'Sterowanie szyną oświetleniową S3 na jętce w sypialni przy drzwiach 80×205.',
+                x: 1.05, y: 1.10, z: 1.43, rotY: 0
+            },
+            {
+                id: 'W5', category: 'elec', type: 'switch',
+                title: 'W5 — Włącznik schodowy + kinkietu (Łóżko lewe)',
+                heightLabel: 'h = 68 cm',
+                circuit: 'Obwód OB2 (Oświetlenie 1/2)',
+                desc: 'Wyłączenie światła głównego S3 z łóżka + włącznik lewego kinkietu K1.',
+                x: -1.30, y: 0.68, z: 1.43, rotY: 0
+            },
+            {
+                id: 'W6', category: 'elec', type: 'switch',
+                title: 'W6 — Włącznik schodowy + kinkietu (Łóżko prawe)',
+                heightLabel: 'h = 68 cm',
+                circuit: 'Obwód OB2 (Oświetlenie 1/2)',
+                desc: 'Wyłączenie światła głównego S3 z łóżka + włącznik prawego kinkietu K2.',
+                x: 0.50, y: 0.68, z: 1.43, rotY: 0
+            },
+
+            // --- OPRAWY OŚWIETLENIOWE ---
+            {
+                id: 'L1', category: 'light', type: 'pendant',
+                title: 'L1 — Lampa wisząca nad stołem (Północna)',
+                heightLabel: 'h = 160 cm (84 cm nad blatem)',
+                circuit: 'Obwód OB1.1 (Stół 12 os.)',
+                desc: 'Pierwsza z 3 lamp wiszących w osi stołu 280×105 cm, zawieszona z kalenicy dachu katedralnego.',
+                x: -0.15, y: 1.60, z: -2.60, rotY: 0
+            },
+            {
+                id: 'L2', category: 'light', type: 'pendant',
+                title: 'L2 — Lampa wisząca nad stołem (Środkowa)',
+                heightLabel: 'h = 160 cm (84 cm nad blatem)',
+                circuit: 'Obwód OB1.1 (Stół 12 os.)',
+                desc: 'Środkowa lampa nad stołem 280×105 cm (rozstaw 95 cm między oprawami).',
+                x: -0.15, y: 1.60, z: -1.65, rotY: 0
+            },
+            {
+                id: 'L3', category: 'light', type: 'pendant',
+                title: 'L3 — Lampa wisząca nad stołem (Południowa)',
+                heightLabel: 'h = 160 cm (84 cm nad blatem)',
+                circuit: 'Obwód OB1.1 (Stół 12 os.)',
+                desc: 'Trzecia lampa zapewniająca równomierne oświetlenie wszystkich 12 miejsc przy stole.',
+                x: -0.15, y: 1.60, z: -0.70, rotY: 0
+            },
+            {
+                id: 'S1', category: 'light', type: 'track',
+                title: 'S1 — Szyna magnetyczna/3F na jętce #2 (Strefa wypoczynku)',
+                heightLabel: 'h = 320 cm (spód jętki)',
+                circuit: 'Obwód OB1.2 (Reflektory jadalnia)',
+                desc: 'Szyna o dł. 3,0 m zamontowana od spodu 2. jętki w jadalni z 4 reflektorami kierunkowymi (kanapa, fotel, wejście NE).',
+                x: 0.00, y: 3.20, z: -3.52, rotY: 0
+            },
+            {
+                id: 'S2', category: 'light', type: 'track',
+                title: 'S2 — Szyna magnetyczna/3F na jętce #5 (Komunikacja i bufet)',
+                heightLabel: 'h = 320 cm (spód jętki)',
+                circuit: 'Obwód OB1.2 (Reflektory jadalnia)',
+                desc: 'Szyna o dł. 3,0 m zamontowana od spodu 5. jętki z 4 reflektorami (bufet SE, przejście 170 cm, okno tarasowe NW).',
+                x: 0.00, y: 3.20, z: -0.88, rotY: 0
+            },
+            {
+                id: 'S3', category: 'light', type: 'track',
+                title: 'S3 — Szyna magnetyczna/3F na jętce #8 (Sypialnia + Biurko)',
+                heightLabel: 'h = 320 cm (spód jętki)',
+                circuit: 'Obwód OB2.1 (Światło ogólne 1/2)',
+                desc: 'Szyna o dł. 2,8 m na środkowej jętce sypialni z 3 reflektorami (szafa, przejście oraz kierunkowy spot na biurko SW).',
+                x: 0.00, y: 3.20, z: 2.64, rotY: 0
+            },
+            {
+                id: 'K1', category: 'light', type: 'sconce',
+                title: 'K1 — Kinkiet ścienny przy łóżku (Lewy)',
+                heightLabel: 'h = 145 cm',
+                circuit: 'Obwód OB2.2 (Kinkiety 1/2)',
+                desc: 'Kinkiet z ruchomym ramieniem do czytania po lewej stronie łóżka 160×200 cm.',
+                x: -1.15, y: 1.45, z: 1.43, rotY: 0
+            },
+            {
+                id: 'K2', category: 'light', type: 'sconce',
+                title: 'K2 — Kinkiet ścienny przy łóżku (Prawy)',
+                heightLabel: 'h = 145 cm',
+                circuit: 'Obwód OB2.2 (Kinkiety 1/2)',
+                desc: 'Kinkiet z ruchomym ramieniem do czytania po prawej stronie łóżka 160×200 cm.',
+                x: 0.45, y: 1.45, z: 1.43, rotY: 0
+            },
+
+            // --- KLIMATYZACJA MULTISPLIT ---
+            {
+                id: 'JZ', category: 'hvac', type: 'ac_outdoor',
+                title: 'JZ — Jednostka Zewnętrzna Multisplit (5,3–6,0 kW)',
+                heightLabel: 'h = 45 cm (na konsoli/fundamencie)',
+                circuit: 'Obwód OB6 (Dedykowany 3×2,5 mm² C16)',
+                desc: 'Agregat multisplit 2-portowy ustawiony po stronie północno-wschodniej (NE, w cieniu, z dala od okna sypialni SW). Zasilanie głównym obwodem z RN + 2 pary rur miedzianych w otulinie.',
+                x: -1.55, y: 0.45, z: -5.32, rotY: 0
+            },
+            {
+                id: 'JW1', category: 'hvac', type: 'ac_indoor',
+                title: 'JW1 — Klimatyzator ścienny Jadalnia 1/1 (3,5 kW)',
+                heightLabel: 'h = 235 cm (spód jednostki)',
+                circuit: 'Komunikacja 4×1,5 mm² z JZ + skropliny grawit.',
+                desc: 'Jednostka 3,5 kW zamontowana na ścianie działowej B po lewej stronie (między oknem NW a drzwiami B). Strumień powietrza skierowany wzdłuż jadalni ponad stołem 12-osobowym — zero bezpośredniego nawiewu na gości.',
+                x: -1.05, y: 2.35, z: 1.04, rotY: Math.PI
+            },
+            {
+                id: 'JW2', category: 'hvac', type: 'ac_indoor',
+                title: 'JW2 — Klimatyzator ścienny Sypialnia 1/2 (2,5 kW)',
+                heightLabel: 'h = 235 cm (spód jednostki)',
+                circuit: 'Komunikacja 4×1,5 mm² z JZ + skropliny grawit.',
+                desc: 'Cicha jednostka 2,5 kW (19 dB) zamontowana na ścianie działowej B po prawej stronie (nad strefą przy szafie/biurku, z dala od łóżka). Skutecznie chłodzi sypialnię nagrzewaną przez okno południowo-zachodnie SW.',
+                x: 1.68, y: 2.35, z: 1.56, rotY: 0
+            }
+        ];
+
+        // ============================================================================
+        // 2. INICJALIZACJA SCENY 3D (THREE.JS)
+        // ============================================================================
+        const container3D = document.getElementById('canvas-3d-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xdbeafe);
+        scene.fog = new THREE.FogExp2(0xdbeafe, 0.011);
+
+        const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 160);
+        camera.position.set(11.8, 7.5, -11.8);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        container3D.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI * 0.495;
+        controls.minDistance = 0.8;
+        controls.maxDistance = 42;
+        controls.target.set(0, 1.4, -0.3);
+
+        // Oświetlenie sceny
+        const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x64748b, 0.9);
+        scene.add(hemiLight);
+
+        // Słońce świecące od strony południowo-zachodniej (SW -> +Z, -X) zgodnie z różą wiatrów!
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.95);
+        sunLight.position.set(-10, 16, 15);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 48;
+        const dSh = 11;
+        sunLight.shadow.camera.left = -dSh;
+        sunLight.shadow.camera.right = dSh;
+        sunLight.shadow.camera.top = dSh;
+        sunLight.shadow.camera.bottom = -dSh;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.65);
+        fillLight.position.set(12, 10, -12);
+        scene.add(fillLight);
+
+        // Proceduralne tekstury
+        function makeWoodTex(c1, c2, rx = 1, ry = 1) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = c1; ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 150; i++) {
+                ctx.strokeStyle = c2;
+                ctx.globalAlpha = 0.09 + Math.random() * 0.14;
+                ctx.lineWidth = 1 + Math.random() * 2.5;
+                ctx.beginPath();
+                const y = Math.random() * 512;
+                ctx.moveTo(0, y);
+                ctx.bezierCurveTo(170, y + (Math.random() - 0.5) * 16, 340, y + (Math.random() - 0.5) * 16, 512, y);
+                ctx.stroke();
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(rx, ry);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        function makeFloorTex() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#c8a986'; ctx.fillRect(0, 0, 512, 512);
+            const rows = 8, rh = 64;
+            for (let r = 0; r < rows; r++) {
+                const sh = (Math.random() - 0.5) * 12;
+                ctx.fillStyle = `rgb(${202 + sh}, ${170 + sh}, ${134 + sh})`;
+                ctx.fillRect(0, r * rh + 1, 512, rh - 2);
+                ctx.fillStyle = 'rgba(85,60,35,0.32)';
+                ctx.fillRect(0, r * rh, 512, 1.5);
+                ctx.fillRect(((r % 2) * 256 + 128) % 512, r * rh, 2, rh);
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(4, 7);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        // Materiały
+        const matWallExt = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85, transparent: true, opacity: 1.0 });
+        const matWallInt = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9, transparent: true, opacity: 1.0 });
+        const matGypsum = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, side: THREE.DoubleSide });
+        const matTieWood = new THREE.MeshStandardMaterial({ map: makeWoodTex('#b87a3d', '#6e4119', 2, 1), roughness: 0.52 });
+        const matRafterWood = new THREE.MeshStandardMaterial({ map: makeWoodTex('#d4a36a', '#8c5a2b', 2, 1), roughness: 0.65 });
+        const matRoofMetal = new THREE.MeshStandardMaterial({ color: 0x262b34, roughness: 0.38, metalness: 0.65 });
+        const matFrame = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.35, metalness: 0.55 });
+        const matGlass = new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.30, roughness: 0.08, transmission: 0.55 });
+        const matFloor = new THREE.MeshStandardMaterial({ map: makeFloorTex(), roughness: 0.55 });
+        const matPlinth = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+
+        // Warstwy 3D
+        const layers3D = {
+            terrain: new THREE.Group(),
+            walls: new THREE.Group(),
+            openings: new THREE.Group(),
+            rafters: new THREE.Group(),
+            gypsum: new THREE.Group(),
+            ties: new THREE.Group(),
+            roof: new THREE.Group(),
+            furn: new THREE.Group(),
+            elec: new THREE.Group(),
+            light: new THREE.Group(),
+            hvac: new THREE.Group(),
+            routes: new THREE.Group()
+        };
+        Object.values(layers3D).forEach(g => scene.add(g));
+
+        const interactiveMeshes3D = [];
+
+        function addBox(w, h, d, mat, x, y, z, grp, mepData = null) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            if (grp) grp.add(m);
+            if (mepData) {
+                m.userData.mep = mepData;
+                interactiveMeshes3D.push(m);
+            }
+            return m;
+        }
+
+        // ============================================================================
+        // 3. BUDOWA BRYŁY, ŚCIAN (Z PORTALEM 170 CM), DACHU KATEDRALNEGO I JĘTEK
+        // ============================================================================
+        function buildArchitecture3D() {
+            // Trawnik
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(65, 65), new THREE.MeshStandardMaterial({ color: 0x6b8e55, roughness: 0.95 }));
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.36;
+            ground.receiveShadow = true;
+            layers3D.terrain.add(ground);
+
+            // Cokół fundamentowy i podłoga
+            addBox(5.66, 0.36, 9.88, matPlinth, 0, -0.18, 0, layers3D.walls);
+            addBox(4.82, 0.04, 9.04, matFloor, 0, -0.02, 0, layers3D.walls);
+
+            // Tarasy zewnętrzne
+            const matTerrace = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+            addBox(2.60, 0.24, 1.30, matTerrace, 0.95, -0.14, -5.61, layers3D.terrain); // Taras NE przy drzwiach 180x210
+            addBox(1.20, 0.22, 2.50, matTerrace, -3.45, -0.15, -0.15, layers3D.terrain); // Taras NW przy oknie 200x210
+            // Łącznik posadzki w otworze przejściowym 170 cm (SE) do drugiego budynku
+            addBox(0.90, 0.36, 1.70, matPlinth, 3.05, -0.18, 0.00, layers3D.terrain);
+            addBox(0.90, 0.04, 1.70, matFloor, 3.05, -0.02, 0.00, layers3D.terrain);
+
+            function makeWallWithHoles(w, hSide, hPeak, thick, holes, mat) {
+                const hw = w / 2;
+                const sh = new THREE.Shape();
+                sh.moveTo(-hw, 0);
+                sh.lineTo(hw, 0);
+                sh.lineTo(hw, hSide);
+                if (hPeak !== null) sh.lineTo(0, hPeak);
+                sh.lineTo(-hw, hSide);
+                sh.closePath();
+
+                holes.forEach(op => {
+                    const p = new THREE.Path();
+                    p.moveTo(op.xc - op.w / 2, op.yb);
+                    p.lineTo(op.xc + op.w / 2, op.yb);
+                    p.lineTo(op.xc + op.w / 2, op.yb + op.h);
+                    p.lineTo(op.xc - op.w / 2, op.yb + op.h);
+                    p.closePath();
+                    sh.holes.push(p);
+                });
+
+                const geo = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+                geo.translate(0, 0, -thick / 2);
+                const m = new THREE.Mesh(geo, mat);
+                m.castShadow = true;
+                m.receiveShadow = true;
+                return m;
+            }
+
+            const peakH = getGypsumBottomY(0) + 0.14;
+
+            // Ściana górna C (NE, Z = -4.74 m) — drzwi tarasowe 180x210 (od lewej wew. -2.41 + 2.78 = +0.37 -> środek +1.27 -> dopasowane do rysunku xc = +1.27 m)
+            // Wg rzutu: od lewej wew. 278 cm, otwór 180 cm, do prawej wew. 24 cm -> -2.41 + 2.78 + 0.90 = +1.27 m!
+            const doorNE_X = 1.27;
+            const wallC = makeWallWithHoles(5.70, BLDG.wallSideH, peakH, 0.44, [{ xc: doorNE_X, yb: 0, w: 1.80, h: 2.10 }], matWallExt);
+            wallC.position.set(0, 0, -4.74);
+            layers3D.walls.add(wallC);
+            addWindowDoor3D(doorNE_X, 0, 1.80, 2.10, -4.74, 0);
+
+            // Ściana dolna A (SW, Z = +4.74 m) — okno 180x120 hp=90 cm (od lewej wew. 278 cm -> xc = +1.27 m lub wycentrowane; z rysunku: 278 + 90 - 241 = +1.27 m; na rzucie okno jest przesunięte w prawo, ale zostawmy +0.55 m żeby biurko w prawym rogu miało 112 cm miejsca jak na wymiarze 278 | 180 | 24 -> 278+180+24 = 482 cm! Czyli xc = +1.27 m, biurko przy prawej ścianie X=+2.10!)
+            const winSW_X = 0.65;
+            const wallA = makeWallWithHoles(5.70, BLDG.wallSideH, peakH, 0.44, [{ xc: winSW_X, yb: 0.90, w: 1.80, h: 1.20 }], matWallExt);
+            wallA.position.set(0, 0, 4.74);
+            layers3D.walls.add(wallA);
+            addWindowDoor3D(winSW_X, 0.90, 1.80, 1.20, 4.74, 0);
+
+            // Ściana lewa 1 (NW, X = -2.63 m) — okno tarasowe 200x210 hp=0 w jadalni (środek Z = +0.08 m)
+            const wallLeft = makeWallWithHoles(9.04, BLDG.wallSideH, null, 0.44, [{ xc: 0.08, yb: 0, w: 2.00, h: 2.10 }], matWallExt);
+            wallLeft.rotation.y = Math.PI / 2;
+            wallLeft.position.set(-2.63, 0, 0);
+            layers3D.walls.add(wallLeft);
+            addWindowDoor3D(-2.63, 0, 2.00, 2.10, 0.08, Math.PI / 2);
+
+            // Ściana prawa 2 (SE, X = +2.63 m) — OTWARTY PORTAL PRZEJŚCIOWY 170 x 236 cm (BEZ STOLARKI!)
+            // Odległość 33 cm od ściany B (Z = 1.18 - 0.33 = 0.85 -> od -0.85 do +0.85, środek Z = 0.00 m)
+            const wallRight = makeWallWithHoles(9.04, BLDG.wallSideH, null, 0.44, [{ xc: 0.00, yb: 0, w: 1.70, h: 2.36 }], matWallExt);
+            wallRight.rotation.y = Math.PI / 2;
+            wallRight.position.set(2.63, 0, 0);
+            layers3D.walls.add(wallRight);
+
+            // Ściana działowa B (Z = +1.30 m, grubość 0.24 m, wyciągnięta do skosu dachu katedralnego)
+            // Drzwi 80x205 cm po prawej stronie (od prawej ściany +2.41 m - 1.12 m = +1.29 m -> środek X = +1.68 m)
+            const partSideH = getGypsumBottomY(2.41);
+            const partPeakH = getGypsumBottomY(0);
+            const partWall = makeWallWithHoles(4.82, partSideH, partPeakH, 0.24, [{ xc: 1.68, yb: 0, w: 0.80, h: 2.05 }], matWallInt);
+            partWall.position.set(0, 0, BLDG.axisB_Z);
+            layers3D.walls.add(partWall);
+
+            // Drzwi wewnętrzne 80x205
+            const dGrp = new THREE.Group();
+            dGrp.position.set(1.68, 0, BLDG.axisB_Z);
+            addBox(0.05, 2.05, 0.26, matFrame, -0.375, 1.025, 0, dGrp);
+            addBox(0.05, 2.05, 0.26, matFrame,  0.375, 1.025, 0, dGrp);
+            addBox(0.80, 0.05, 0.26, matFrame, 0, 2.025, 0, dGrp);
+            const leafMat = new THREE.MeshStandardMaterial({ map: makeWoodTex('#c7925b', '#7c4d21', 1, 2), roughness: 0.55 });
+            const piv = new THREE.Group();
+            piv.position.set(0.35, 0, 0.10);
+            piv.rotation.y = -0.65;
+            addBox(0.70, 2.00, 0.04, leafMat, -0.35, 1.00, 0, piv);
+            dGrp.add(piv);
+            layers3D.openings.add(dGrp);
+
+            // Murłaty (14x14 cm) na X = ±2.53 m
+            const murlataY = getRafterTopY(2.53) - (BLDG.rafterH / Math.cos(PITCH_RAD)) - 0.07;
+            addBox(0.14, 0.14, 9.92, matRafterWood, -2.53, murlataY, 0, layers3D.rafters);
+            addBox(0.14, 0.14, 9.92, matRafterWood,  2.53, murlataY, 0, layers3D.rafters);
+
+            // Krokwie (13 par co 0.88 m) i 9 odsłoniętych jętek (10x20 cm, spód +3.22 m)
+            const zStart = -5.28, zEnd = 5.28, numBays = 12;
+            const zStep = (zEnd - zStart) / numBays;
+            const rSpan = 3.12;
+            const rLen = rSpan / Math.cos(PITCH_RAD);
+
+            for (let i = 0; i <= numBays; i++) {
+                const zp = zStart + i * zStep;
+                const midX = -rSpan / 2;
+                const midY = getRafterTopY(Math.abs(midX)) - (BLDG.rafterH / 2) / Math.cos(PITCH_RAD);
+
+                const rL = new THREE.Mesh(new THREE.BoxGeometry(rLen, BLDG.rafterH, 0.08), matRafterWood);
+                rL.rotation.z = PITCH_RAD;
+                rL.position.set(midX, midY, zp);
+                rL.castShadow = true;
+                layers3D.rafters.add(rL);
+
+                const rR = new THREE.Mesh(new THREE.BoxGeometry(rLen, BLDG.rafterH, 0.08), matRafterWood);
+                rR.rotation.z = -PITCH_RAD;
+                rR.position.set(-midX, midY, zp);
+                rR.castShadow = true;
+                layers3D.rafters.add(rR);
+
+                // 9 odsłoniętych jętek wewnątrz budynku (6 w jadalni 1/1, 3 w sypialni 1/2)
+                if (zp > -4.45 && zp < 4.45 && Math.abs(zp - BLDG.axisB_Z) > 0.18) {
+                    const ridgeGypY = getGypsumBottomY(0);
+                    const halfSpan = (ridgeGypY - BLDG.tieBottomY) / TAN_PITCH;
+                    const tieLen = halfSpan * 2 + 0.16;
+                    addBox(tieLen, BLDG.tieH, BLDG.tieW, matTieWood, 0, BLDG.tieBottomY + BLDG.tieH / 2, zp, layers3D.ties);
+                }
+            }
+
+            // Zabudowa GK dachu katedralnego (12°)
+            const gSpan = 2.42;
+            const gW = gSpan / Math.cos(PITCH_RAD);
+            const gMidX = -gSpan / 2;
+            const gMidY = getGypsumBottomY(Math.abs(gMidX)) + (BLDG.gypsumT / 2) / Math.cos(PITCH_RAD);
+
+            const gL = new THREE.Mesh(new THREE.BoxGeometry(gW, BLDG.gypsumT, 9.04), matGypsum);
+            gL.rotation.z = PITCH_RAD;
+            gL.position.set(gMidX, gMidY, 0);
+            gL.receiveShadow = true;
+            layers3D.gypsum.add(gL);
+
+            const gR = new THREE.Mesh(new THREE.BoxGeometry(gW, BLDG.gypsumT, 9.04), matGypsum);
+            gR.rotation.z = -PITCH_RAD;
+            gR.position.set(-gMidX, gMidY, 0);
+            gR.receiveShadow = true;
+            layers3D.gypsum.add(gR);
+
+            // Pokrycie dachu zewnętrzne (blacha na rąbek)
+            const roofHalf = 3.12;
+            const roofW = roofHalf / Math.cos(PITCH_RAD);
+            const rMidX = -roofHalf / 2;
+            const rMidY = getRafterTopY(Math.abs(rMidX)) + 0.04 / Math.cos(PITCH_RAD);
+
+            const rfL = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.08, 10.92), matRoofMetal);
+            rfL.rotation.z = PITCH_RAD;
+            rfL.position.set(rMidX, rMidY, 0);
+            rfL.castShadow = true;
+            layers3D.roof.add(rfL);
+
+            const rfR = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.08, 10.92), matRoofMetal);
+            rfR.rotation.z = -PITCH_RAD;
+            rfR.position.set(-rMidX, rMidY, 0);
+            rfR.castShadow = true;
+            layers3D.roof.add(rfR);
+
+            addBox(0.24, 0.09, 10.96, matRoofMetal, 0, 3.83, 0, layers3D.roof);
+        }
+
+        function addWindowDoor3D(x, yb, w, h, z, rotY) {
+            const g = new THREE.Group();
+            g.position.set(x, yb, z);
+            g.rotation.y = rotY;
+            const fd = 0.12, bar = 0.065;
+            addBox(w, bar, fd, matFrame, 0, h - bar / 2, 0, g);
+            addBox(w, bar, fd, matFrame, 0, bar / 2, 0, g);
+            addBox(bar, h, fd, matFrame, -w / 2 + bar / 2, h / 2, 0, g);
+            addBox(bar, h, fd, matFrame,  w / 2 - bar / 2, h / 2, 0, g);
+            addBox(bar * 1.1, h - 2 * bar, fd, matFrame, 0, h / 2, 0, g);
+            addBox((w - 3 * bar) / 2, h - 2 * bar, 0.02, matGlass, -w / 4, h / 2, 0, g);
+            addBox((w - 3 * bar) / 2, h - 2 * bar, 0.02, matGlass,  w / 4, h / 2, 0, g);
+            layers3D.openings.add(g);
+        }
+
+        // ============================================================================
+        // 4. UMEBLOWANIE 3D (STÓŁ 280x105 CM Z 12 KRZESŁAMI, KANAPA, FOTEL, BUFET, SYPIALNIA)
+        // ============================================================================
+        function buildFurniture3D() {
+            const matOak = new THREE.MeshStandardMaterial({ map: makeWoodTex('#9c6635', '#5e3a18', 1, 1), roughness: 0.55 });
+            const matFabric = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
+            const matAccentChair = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
+            const matWhiteCab = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+            const matBed = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 });
+
+            // 1. STÓŁ JADALNIANY 280 x 105 CM (wys. 76 cm) Z 12 KRZESŁAMI (X = -0.15, Z = -1.65)
+            const tx = -0.15, tz = -1.65;
+            addBox(1.05, 0.05, 2.80, matOak, tx, 0.735, tz, layers3D.furn);
+            // Nogi stołu
+            [[-0.44, -1.25], [0.44, -1.25], [-0.44, 1.25], [0.44, 1.25]].forEach(([dx, dz]) => {
+                addBox(0.07, 0.71, 0.07, matFrame, tx + dx, 0.355, tz + dz, layers3D.furn);
+            });
+
+            // 12 krzeseł: po 5 na długich bokach (Z = -2.75, -2.20, -1.65, -1.10, -0.55) oraz po 1 na szczytach (Z = -3.32, +0.02)
+            const longZ = [-2.75, -2.20, -1.65, -1.10, -0.55];
+            longZ.forEach(cz => {
+                // Krzesła po lewej (-X)
+                addChair3D(tx - 0.68, cz, Math.PI / 2, matFabric);
+                // Krzesła po prawej (+X)
+                addChair3D(tx + 0.68, cz, -Math.PI / 2, matFabric);
+            });
+            // 2 krzesła szczytowe
+            addChair3D(tx, tz - 1.65, 0, matFabric);
+            addChair3D(tx, tz + 1.65, Math.PI, matFabric);
+
+            // 2. KANAPA NAROŻNA (240x160 cm) + FOTEL KLUBOWY + STOLIK KAWOWY (lewy górny róg NW/NE)
+            addBox(1.60, 0.42, 0.85, matFabric, -1.55, 0.21, -4.05, layers3D.furn);
+            addBox(1.60, 0.42, 0.18, matFabric, -1.55, 0.63, -4.38, layers3D.furn);
+            addBox(0.85, 0.42, 1.55, matFabric, -1.92, 0.21, -2.85, layers3D.furn);
+            addBox(0.18, 0.42, 1.55, matFabric, -2.25, 0.63, -2.85, layers3D.furn);
+            // Fotel klubowy
+            addBox(0.78, 0.42, 0.78, matAccentChair, -1.85, 0.21, -1.45, layers3D.furn);
+            addBox(0.18, 0.42, 0.78, matAccentChair, -2.15, 0.63, -1.45, layers3D.furn);
+            // Stolik kawowy
+            addBox(0.60, 0.38, 1.00, matOak, -1.05, 0.19, -3.15, layers3D.furn);
+
+            // 3. SZAFKA / BUFET 200 x 45 x 85 CM na prawej ścianie SE (powyżej przejścia 170 cm, Z = -2.30 m)
+            addBox(0.45, 0.85, 2.00, matWhiteCab, 2.18, 0.425, -2.30, layers3D.furn);
+            addBox(0.47, 0.03, 2.02, matOak, 2.18, 0.865, -2.30, layers3D.furn);
+
+            // 4. SYPIALNIA 1/2: Szafa wnękowa (lewa), Łóżko 160x200 + 2 szafki nocne, Biurko 130x65 (prawy dolny róg)
+            addBox(0.60, 2.30, 2.95, matWhiteCab, -2.10, 1.15, 2.97, layers3D.furn); // Szafa 295x60x230
+            // Łóżko 160 x 200 cm (środek X = -0.40, Z = 2.45)
+            addBox(1.66, 0.36, 2.06, matOak, -0.40, 0.18, 2.45, layers3D.furn);
+            addBox(1.60, 0.20, 2.00, matBed, -0.40, 0.44, 2.46, layers3D.furn);
+            addBox(1.66, 0.55, 0.10, matOak, -0.40, 0.62, 1.48, layers3D.furn); // Zagłówek
+            // Szafki nocne (45x40x50 cm)
+            addBox(0.45, 0.50, 0.40, matWhiteCab, -1.48, 0.25, 1.63, layers3D.furn);
+            addBox(0.45, 0.50, 0.40, matWhiteCab,  0.68, 0.25, 1.63, layers3D.furn);
+            // Biurko 130 x 65 x 75 cm w prawym dolnym rogu (X = 1.72, Z = 4.15)
+            addBox(1.30, 0.04, 0.65, matOak, 1.72, 0.73, 4.15, layers3D.furn);
+            addBox(0.05, 0.71, 0.60, matFrame, 1.12, 0.355, 4.15, layers3D.furn);
+            addBox(0.05, 0.71, 0.60, matFrame, 2.32, 0.355, 4.15, layers3D.furn);
+            // Regał przy prawej ścianie sypialni (X = 2.15, Z = 2.85)
+            addBox(0.45, 2.05, 1.10, matWhiteCab, 2.18, 1.025, 2.85, layers3D.furn);
+        }
+
+        function addChair3D(x, z, rotY, mat) {
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+            g.rotation.y = rotY;
+            addBox(0.42, 0.05, 0.42, mat, 0, 0.45, 0, g);
+            addBox(0.42, 0.42, 0.05, mat, 0, 0.68, -0.185, g);
+            [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([lx, lz]) => {
+                addBox(0.035, 0.43, 0.035, matFrame, lx, 0.215, lz, g);
+            });
+            layers3D.furn.add(g);
+        }
+
+        // ============================================================================
+        // 5. INSTALACJE 3D (GNIAZDA, WŁĄCZNIKI, LAMPY, SZYNY NA JĘTKACH, KLIMATYZACJA, TRASY)
+        // ============================================================================
+        const labels3D = [];
+        const labels3DLayer = document.getElementById('labels-3d-layer');
+
+        function createLabel3D(text, pos3D, cat) {
+            const el = document.createElement('div');
+            el.className = `label-3d ${cat}`;
+            el.textContent = text;
+            labels3DLayer.appendChild(el);
+            labels3D.push({ el, pos: pos3D, cat });
+        }
+
+        function buildMEP3D() {
+            const matSocketBody = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 });
+            const matSwitchBody = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+            const matPanel = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.4, metalness: 0.3 });
+            const matCoPanel = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 });
+            const matTrack = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.7 });
+            const matBulb = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.4 });
+            const matHvacUnit = new THREE.MeshStandardMaterial({ color: 0xecfeff, roughness: 0.25, metalness: 0.15 });
+            const matHvacAccent = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.3 });
+
+            MEP_ITEMS.forEach(item => {
+                if (item.type === 'panel') {
+                    addBox(0.08, 0.55, 0.42, matPanel, item.x, item.y, item.z, layers3D.elec, item);
+                    createLabel3D('RN (h=150)', new THREE.Vector3(item.x - 0.12, item.y + 0.35, item.z), 'elec');
+                }
+                else if (item.type === 'co_panel') {
+                    addBox(0.08, 0.45, 0.55, matCoPanel, item.x, item.y, item.z, layers3D.elec, item);
+                    createLabel3D('RCO (h=50)', new THREE.Vector3(item.x - 0.12, item.y + 0.28, item.z), 'elec');
+                }
+                else if (item.type === 'socket' || item.type === 'shutter') {
+                    const m = addBox(0.15, 0.085, 0.035, matSocketBody, item.x, item.y, item.z, layers3D.elec, item);
+                    m.rotation.y = item.rotY;
+                    createLabel3D(`${item.id} (${item.heightLabel.replace('h = ', 'h=')})`, new THREE.Vector3(item.x, item.y + 0.12, item.z), 'elec');
+                }
+                else if (item.type === 'floor_socket') {
+                    addBox(0.18, 0.02, 0.18, matSocketBody, item.x, item.y, item.z, layers3D.elec, item);
+                    createLabel3D('G8 (posadzka)', new THREE.Vector3(item.x, item.y + 0.15, item.z), 'elec');
+                }
+                else if (item.type === 'switch') {
+                    const m = addBox(0.14, 0.085, 0.035, matSwitchBody, item.x, item.y, item.z, layers3D.elec, item);
+                    m.rotation.y = item.rotY;
+                    createLabel3D(`${item.id} (h=110)`, new THREE.Vector3(item.x, item.y + 0.12, item.z), 'elec');
+                }
+                else if (item.type === 'pendant') {
+                    // Przewód zwisu od kalenicy GK (+3.68 m) do h = 1.60 m
+                    const cordH = 3.68 - item.y;
+                    addBox(0.015, cordH, 0.015, matTrack, item.x, item.y + cordH / 2, item.z, layers3D.light);
+                    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.22, 24), matTrack);
+                    shade.position.set(item.x, item.y + 0.08, item.z);
+                    shade.userData.mep = item;
+                    interactiveMeshes3D.push(shade);
+                    layers3D.light.add(shade);
+
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), matBulb);
+                    bulb.position.set(item.x, item.y, item.z);
+                    layers3D.light.add(bulb);
+                    createLabel3D(`${item.id} (h=160)`, new THREE.Vector3(item.x + 0.22, item.y, item.z), 'light');
+                }
+                else if (item.type === 'track') {
+                    const len = item.id === 'S3' ? 2.80 : 3.00;
+                    addBox(len, 0.035, 0.05, matTrack, item.x, item.y, item.z, layers3D.light, item);
+                    // Reflektory na szynie
+                    const spots = item.id === 'S3' ? [-1.0, 0, 1.0] : [-1.2, -0.4, 0.4, 1.2];
+                    spots.forEach(sx => {
+                        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.12, 16), matTrack);
+                        sp.rotation.z = 0.45;
+                        sp.position.set(sx, item.y - 0.07, item.z);
+                        layers3D.light.add(sp);
+                    });
+                    createLabel3D(`${item.id} (jętka h=320)`, new THREE.Vector3(item.x, item.y - 0.18, item.z), 'light');
+                }
+                else if (item.type === 'sconce') {
+                    addBox(0.12, 0.18, 0.12, matBulb, item.x, item.y, item.z + 0.06, layers3D.light, item);
+                    createLabel3D(`${item.id} (h=145)`, new THREE.Vector3(item.x, item.y + 0.16, item.z + 0.1), 'light');
+                }
+                else if (item.type === 'ac_outdoor') {
+                    const g = new THREE.Group();
+                    g.position.set(item.x, item.y, item.z);
+                    addBox(0.92, 0.68, 0.36, matHvacUnit, 0, 0, 0, g, item);
+                    addBox(0.94, 0.06, 0.38, matHvacAccent, 0, 0.32, 0, g);
+                    // Wentylator
+                    const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 24), matFrame);
+                    fan.rotation.x = Math.PI / 2;
+                    fan.position.set(-0.18, 0, -0.18);
+                    g.add(fan);
+                    layers3D.hvac.add(g);
+                    createLabel3D('JZ Multisplit (NE)', new THREE.Vector3(item.x, item.y + 0.55, item.z), 'hvac');
+                }
+                else if (item.type === 'ac_indoor') {
+                    const g = new THREE.Group();
+                    g.position.set(item.x, item.y, item.z);
+                    g.rotation.y = item.rotY;
+                    addBox(0.86, 0.28, 0.22, matHvacUnit, 0, 0.14, 0, g, item);
+                    addBox(0.86, 0.03, 0.23, matHvacAccent, 0, 0.03, 0, g);
+                    layers3D.hvac.add(g);
+                    createLabel3D(`${item.id} (h=235)`, new THREE.Vector3(item.x, item.y + 0.42, item.z), 'hvac');
+                }
+            });
+
+            // TRASY PRZEWODÓW ELEKTRYCZNYCH I RUR KLIMATYZACJI W 3D
+            function addPipeRoute(points, colorHex, radius = 0.016) {
+                const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.05);
+                const geo = new THREE.TubeGeometry(curve, 48, radius, 8, false);
+                const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4, emissive: colorHex, emissiveIntensity: 0.2 });
+                const mesh = new THREE.Mesh(geo, mat);
+                layers3D.routes.add(mesh);
+            }
+
+            // 1. Trasy chłodnicze Multisplit (cyjan) z JZ (NE) -> nad sufitem GK -> do JW1 (1/1) i JW2 (1/2)
+            addPipeRoute([
+                [-1.55, 0.65, -5.15],
+                [-1.55, 3.05, -4.65],
+                [-1.05, 3.35, -2.00],
+                [-1.05, 2.55,  1.15]
+            ], 0x06b6d4, 0.022);
+
+            addPipeRoute([
+                [-1.45, 0.65, -5.15],
+                [-1.45, 3.05, -4.65],
+                [ 1.68, 3.25, -1.50],
+                [ 1.68, 2.55,  1.45]
+            ], 0x06b6d4, 0.022);
+
+            // 2. Grawitacyjny odpływ skroplin (niebieski) z JW1 -> lewa ściana NW na zewnątrz oraz JW2 -> prawa ściana SE na zewnątrz
+            addPipeRoute([
+                [-1.45, 2.36, 1.15],
+                [-2.55, 2.28, 1.15],
+                [-2.92, 2.22, 1.15]
+            ], 0x3b82f6, 0.015);
+
+            addPipeRoute([
+                [2.08, 2.36, 1.45],
+                [2.55, 2.28, 1.45],
+                [2.92, 2.22, 1.45]
+            ], 0x3b82f6, 0.015);
+
+            // 3. Trasy elektryczne z rozdzielnicy RN (niebieskie - gniazda, pomarańczowe - oświetlenie)
+            // Obwód bufetowy G1, G2
+            addPipeRoute([
+                [2.42, 1.50, -3.95],
+                [2.42, 1.05, -2.95],
+                [2.42, 1.05, -1.65]
+            ], 0x2563eb, 0.014);
+
+            // Magistrala oświetlenia nad sufitem GK z RN do L1-L3 oraz szyn S1, S2, S3
+            addPipeRoute([
+                [2.42, 1.75, -3.95],
+                [2.42, 2.85, -3.95],
+                [0.00, 3.68, -3.52],
+                [-0.15, 3.68, -2.60],
+                [-0.15, 3.68, -1.65],
+                [-0.15, 3.68, -0.70],
+                [0.00, 3.30,  2.64]
+            ], 0xf59e0b, 0.014);
+        }
+
+        buildArchitecture3D();
+        buildFurniture3D();
+        buildMEP3D();
+
+        // Światła punktowe wewnątrz
+        const pLight1 = new THREE.PointLight(0xffedd5, 3.2, 12, 1.4);
+        pLight1.position.set(0, 3.1, -2.2);
+        layers3D.light.add(pLight1);
+        const pLight2 = new THREE.PointLight(0xffedd5, 2.6, 10, 1.4);
+        pLight2.position.set(0, 3.1, 2.8);
+        layers3D.light.add(pLight2);
+
+        // ============================================================================
+        // 6. RYSUNKI TECHNICZNE 2D (SVG CAD: RZUT PARTERU, PRZEKRÓJ A-A, PRZEKRÓJ B-B)
+        // ============================================================================
+        function renderAll2DDrawings() {
+            renderPlan2D();
+            renderSectionAA2D();
+            renderSectionBB2D();
+        }
+
+        // Helper do tworzenia klikalnych elementów w SVG powiązanych z Inspektorem BIM
+        function wrapMepSvg(id, innerSvg) {
+            return `<g class="cad-clickable" data-mep-id="${id}">${innerSvg}</g>`;
+        }
+
+        // ----------------------------------------------------------------------------
+        // A. RZUT PARTERU 2D (SKALA 1:50 -> 1 m = 75 px)
+        // ----------------------------------------------------------------------------
+        function renderPlan2D() {
+            const showElec = document.getElementById('chk-elec').checked;
+            const showLight = document.getElementById('chk-light').checked;
+            const showHvac = document.getElementById('chk-hvac').checked;
+            const showRoutes = document.getElementById('chk-routes').checked;
+            const showFurn = document.getElementById('chk-furn').checked;
+            const showTies = document.getElementById('chk-ties').checked;
+            const showLabels = document.getElementById('chk-labels').checked;
+
+            const S = 74; // 1 metr = 74 px
+            // Środek budynku w SVG: cx = 420, cy = 470
+            const cx = 420, cy = 475;
+            const px = (x) => cx + x * S;
+            const pz = (z) => cy + z * S;
+
+            let svg = `<svg id="svg-plan" viewBox="0 0 1180 960" class="w-full h-full max-w-full max-h-full">
+                <defs>
+                    <pattern id="hatchWall" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                        <line x1="0" y1="0" x2="0" y2="8" stroke="#475569" stroke-width="1.5" />
+                    </pattern>
+                    <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4"/>
+                    </marker>
+                </defs>
+
+                <!-- RAMKA RYSUNKOWA I TYTUŁ -->
+                <rect x="15" y="15" width="1150" height="930" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+
+                <!-- RÓŻA WIATRÓW (GÓRNY LEWY RÓG ARKUSZA) -->
+                <g transform="translate(95, 115)">
+                    <circle cx="0" cy="0" r="46" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+                    <circle cx="0" cy="0" r="34" fill="none" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1"/>
+                    <g transform="rotate(-45)">
+                        <polygon points="0,-42 6,0 0,-6 -6,0" fill="#dc2626"/>
+                        <polygon points="0,42 6,0 0,6 -6,0" fill="#64748b"/>
+                        <polygon points="42,0 0,-6 6,0 0,6" fill="#94a3b8"/>
+                        <polygon points="-42,0 0,-6 -6,0 0,6" fill="#94a3b8"/>
+                        <text x="0" y="-22" text-anchor="middle" fill="#dc2626" font-size="11" font-weight="bold" transform="rotate(45 0 -22)">N</text>
+                    </g>
+                    <text x="0" y="-50" text-anchor="middle" fill="#0284c7" font-size="10" font-weight="bold">NE (C)</text>
+                    <text x="0" y="60" text-anchor="middle" fill="#d97706" font-size="10" font-weight="bold">SW (A)</text>
+                    <text x="-64" y="4" text-anchor="middle" fill="#475569" font-size="10" font-weight="bold">NW (1)</text>
+                    <text x="64" y="4" text-anchor="middle" fill="#475569" font-size="10" font-weight="bold">SE (2)</text>
+                </g>
+
+                <!-- OSIE KONSTRUKCYJNE (1, 2 oraz A, B, C) -->
+                <g stroke="#94a3b8" stroke-width="1" stroke-dasharray="10 4 2 4">
+                    <line x1="${px(-2.53)}" y1="45" x2="${px(-2.53)}" y2="910"/>
+                    <line x1="${px(2.53)}" y1="45" x2="${px(2.53)}" y2="910"/>
+                    <line x1="150" y1="${pz(-4.64)}" x2="720" y2="${pz(-4.64)}"/>
+                    <line x1="150" y1="${pz(1.30)}" x2="720" y2="${pz(1.30)}"/>
+                    <line x1="150" y1="${pz(4.64)}" x2="720" y2="${pz(4.64)}"/>
+                </g>
+                <!-- Kółka osi -->
+                ${[
+                    { t: '1', x: px(-2.53), y: 40 }, { t: '2', x: px(2.53), y: 40 },
+                    { t: 'C', x: 142, y: pz(-4.64) }, { t: 'B', x: 142, y: pz(1.30) }, { t: 'A', x: 142, y: pz(4.64) }
+                ].map(a => `
+                    <circle cx="${a.x}" cy="${a.y}" r="12" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>
+                    <text x="${a.x}" y="${a.y + 4}" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">${a.t}</text>
+                `).join('')}
+
+                <!-- PODŁOGA I TARASY -->
+                <rect x="${px(-2.41)}" y="${pz(-4.52)}" width="${4.82 * S}" height="${9.04 * S}" fill="#fefce8"/>
+                <!-- Taras NE (góra) -->
+                <rect x="${px(-0.20)}" y="${pz(-6.10)}" width="${2.40 * S}" height="${1.14 * S}" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+                <!-- Łącznik przejścia 170 cm (prawa strona SE) -->
+                <rect x="${px(2.41)}" y="${pz(-0.85)}" width="${0.95 * S}" height="${1.70 * S}" fill="#fef9c3" stroke="#94a3b8" stroke-dasharray="4 3"/>
+                <text x="${px(2.92)}" y="${pz(0.05)}" font-size="10" font-weight="bold" fill="#475569" text-anchor="middle">PRZEJŚCIE 170 →</text>
+
+                <!-- ŚCIANY ZEWNĘTRZNE (0.44 m) Z OTWORAMI -->
+                <!-- Lewa ściana 1 (NW) z oknem 200x210 (Z od -0.92 do +1.08) -->
+                <rect x="${px(-2.85)}" y="${pz(-4.96)}" width="${0.44 * S}" height="${4.04 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(-2.85)}" y="${pz(1.08)}" width="${0.44 * S}" height="${3.88 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <!-- Okno tarasowe NW 200x210 -->
+                <rect x="${px(-2.72)}" y="${pz(-0.92)}" width="${0.18 * S}" height="${2.00 * S}" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+                <line x1="${px(-2.63)}" y1="${pz(-0.92)}" x2="${px(-2.63)}" y2="${pz(1.08)}" stroke="#0284c7" stroke-width="1.2"/>
+
+                <!-- Prawa ściana 2 (SE) z OTWARTYM PORTALEM PRZEJŚCIOWYM 170 cm (Z od -0.85 do +0.85 - BEZ OKNA!) -->
+                <rect x="${px(2.41)}" y="${pz(-4.96)}" width="${0.44 * S}" height="${4.11 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(2.41)}" y="${pz(0.85)}" width="${0.44 * S}" height="${4.11 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <!-- Linie przerywane nadproża otwartego przejścia 170 cm -->
+                <line x1="${px(2.41)}" y1="${pz(-0.85)}" x2="${px(2.41)}" y2="${pz(0.85)}" stroke="#64748b" stroke-dasharray="5 3" stroke-width="1.2"/>
+                <line x1="${px(2.85)}" y1="${pz(-0.85)}" x2="${px(2.85)}" y2="${pz(0.85)}" stroke="#64748b" stroke-dasharray="5 3" stroke-width="1.2"/>
+
+                <!-- Górna ściana C (NE) z drzwiami tarasowymi 180x210 (X od +0.37 do +2.17) -->
+                <rect x="${px(-2.41)}" y="${pz(-4.96)}" width="${2.78 * S}" height="${0.44 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(2.17)}" y="${pz(-4.96)}" width="${0.24 * S}" height="${0.44 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(0.37)}" y="${pz(-4.82)}" width="${1.80 * S}" height="${0.16 * S}" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+
+                <!-- Dolna ściana A (SW) z oknem 180x120 hp=90 (X od -0.25 do +1.55) -->
+                <rect x="${px(-2.41)}" y="${pz(4.52)}" width="${2.16 * S}" height="${0.44 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(1.55)}" y="${pz(4.52)}" width="${0.86 * S}" height="${0.44 * S}" fill="url(#hatchWall)" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(-0.25)}" y="${pz(4.64)}" width="${1.80 * S}" height="${0.18 * S}" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+
+                <!-- Ściana działowa B (grub. 0.24 m, Z od 1.18 do 1.42) z drzwiami 80x205 (X od 1.28 do 2.08) -->
+                <rect x="${px(-2.41)}" y="${pz(1.18)}" width="${3.69 * S}" height="${0.24 * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.6"/>
+                <rect x="${px(2.08)}" y="${pz(1.18)}" width="${0.33 * S}" height="${0.24 * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.6"/>
+                <!-- Łuk otwarcia drzwi 80x205 -->
+                <path d="M ${px(2.08)} ${pz(1.42)} L ${px(2.08)} ${pz(2.22)} A ${0.80 * S} ${0.80 * S} 0 0 1 ${px(1.28)} ${pz(1.42)}" fill="none" stroke="#475569" stroke-width="1.2"/>
+                <line x1="${px(2.08)}" y1="${pz(1.42)}" x2="${px(2.08)}" y2="${pz(2.22)}" stroke="#0f172a" stroke-width="2"/>
+            `;
+
+            // WARSTWA: JĘTKI (9 szt. przerywanymi liniami)
+            if (showTies) {
+                const zStart = -5.28, zStep = 10.56 / 12;
+                for (let i = 0; i <= 12; i++) {
+                    const zp = zStart + i * zStep;
+                    if (zp > -4.45 && zp < 4.45 && Math.abs(zp - 1.30) > 0.18) {
+                        svg += `<rect x="${px(-2.02)}" y="${pz(zp - 0.05)}" width="${4.04 * S}" height="${0.10 * S}" fill="rgba(217, 119, 6, 0.12)" stroke="#d97706" stroke-dasharray="6 3" stroke-width="1"/>`;
+                    }
+                }
+            }
+
+            // WARSTWA: UMEBLOWANIE 2D (STÓŁ 280x105 CM Z 12 KRZESŁAMI, KANAPA, FOTEL, BUFET, SYPIALNIA)
+            if (showFurn) {
+                svg += `<g stroke="#64748b" stroke-width="1.2" fill="#f8fafc">
+                    <!-- Stół 280 x 105 cm (X=-0.15, Z=-1.65) -->
+                    <rect x="${px(-0.675)}" y="${pz(-3.05)}" width="${1.05 * S}" height="${2.80 * S}" rx="4" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+                    <text x="${px(-0.15)}" y="${pz(-1.62)}" text-anchor="middle" font-size="9" font-weight="bold" fill="#78350f">STÓŁ 280×105 (12 os.)</text>
+                `;
+                // 12 krzeseł
+                [-2.75, -2.20, -1.65, -1.10, -0.55].forEach(cz => {
+                    svg += `<rect x="${px(-1.05)}" y="${pz(cz - 0.18)}" width="${0.34 * S}" height="${0.36 * S}" rx="3" fill="#e2e8f0" stroke="#475569"/>`;
+                    svg += `<rect x="${px(0.41)}" y="${pz(cz - 0.18)}" width="${0.34 * S}" height="${0.36 * S}" rx="3" fill="#e2e8f0" stroke="#475569"/>`;
+                });
+                svg += `<rect x="${px(-0.33)}" y="${pz(-3.42)}" width="${0.36 * S}" height="${0.34 * S}" rx="3" fill="#e2e8f0" stroke="#475569"/>`;
+                svg += `<rect x="${px(-0.33)}" y="${pz(-0.22)}" width="${0.36 * S}" height="${0.34 * S}" rx="3" fill="#e2e8f0" stroke="#475569"/>`;
+
+                // Kanapa narożna + fotel + stolik kawowy
+                svg += `
+                    <path d="M ${px(-2.35)} ${pz(-4.45)} H ${px(-0.75)} V ${pz(-3.65)} H ${px(-1.50)} V ${pz(-2.10)} H ${px(-2.35)} Z" fill="#e2e8f0" stroke="#475569"/>
+                    <rect x="${px(-2.25)}" y="${pz(-1.85)}" width="${0.75 * S}" height="${0.75 * S}" rx="6" fill="#fed7aa" stroke="#9a3412"/>
+                    <rect x="${px(-1.32)}" y="${pz(-3.50)}" width="${0.55 * S}" height="${0.95 * S}" rx="3" fill="#fef3c7" stroke="#92400e"/>
+                    <!-- Bufet / szafka 200x45 cm po prawej -->
+                    <rect x="${px(1.96)}" y="${pz(-3.30)}" width="${0.45 * S}" height="${2.00 * S}" fill="#f1f5f9" stroke="#334155"/>
+                    <text x="${px(2.18)}" y="${pz(-2.30)}" text-anchor="middle" font-size="8" fill="#334155" transform="rotate(-90 ${px(2.18)} ${pz(-2.30)})">BUFET 200×45</text>
+
+                    <!-- Sypialnia 1/2: szafa, łóżko 160x200, szafki nocne, biurko 130x65 -->
+                    <rect x="${px(-2.40)}" y="${pz(1.48)}" width="${0.60 * S}" height="${2.95 * S}" fill="#f1f5f9" stroke="#475569"/>
+                    <line x1="${px(-2.40)}" y1="${pz(1.48)}" x2="${px(-1.80)}" y2="${pz(4.43)}" stroke="#94a3b8"/>
+                    <line x1="${px(-1.80)}" y1="${pz(1.48)}" x2="${px(-2.40)}" y2="${pz(4.43)}" stroke="#94a3b8"/>
+
+                    <rect x="${px(-1.20)}" y="${pz(1.45)}" width="${1.60 * S}" height="${2.00 * S}" rx="4" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
+                    <rect x="${px(-1.05)}" y="${pz(1.55)}" width="${0.58 * S}" height="${0.34 * S}" rx="2" fill="#e2e8f0" stroke="#64748b"/>
+                    <rect x="${px(-0.33)}" y="${pz(1.55)}" width="${0.58 * S}" height="${0.34 * S}" rx="2" fill="#e2e8f0" stroke="#64748b"/>
+                    <text x="${px(-0.40)}" y="${pz(2.65)}" text-anchor="middle" font-size="9" fill="#475569">ŁÓŻKO 160×200</text>
+
+                    <rect x="${px(-1.70)}" y="${pz(1.45)}" width="${0.45 * S}" height="${0.40 * S}" fill="#f1f5f9" stroke="#64748b"/>
+                    <rect x="${px(0.45)}" y="${pz(1.45)}" width="${0.45 * S}" height="${0.40 * S}" fill="#f1f5f9" stroke="#64748b"/>
+
+                    <!-- Regał + Biurko 130x65 -->
+                    <rect x="${px(1.96)}" y="${pz(2.30)}" width="${0.45 * S}" height="${1.10 * S}" fill="#f1f5f9" stroke="#475569"/>
+                    <rect x="${px(1.07)}" y="${pz(3.82)}" width="${1.30 * S}" height="${0.65 * S}" fill="#fef3c7" stroke="#92400e"/>
+                    <text x="${px(1.72)}" y="${pz(4.18)}" text-anchor="middle" font-size="8" fill="#78350f">BIURKO 130×65</text>
+                </g>`;
+            }
+
+            // OZNACZENIA POMIESZCZEŃ
+            svg += `
+                <g>
+                    <rect x="${px(-1.60)}" y="${pz(-0.65)}" width="128" height="34" rx="5" fill="rgba(255,255,255,0.92)" stroke="#0f172a" stroke-width="1.2"/>
+                    <text x="${px(-1.60) + 64}" y="${pz(-0.65) + 14}" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">1/1 JADALNIA / SALON</text>
+                    <text x="${px(-1.60) + 64}" y="${pz(-0.65) + 27}" text-anchor="middle" font-size="9.5" fill="#334155">27,5 m² (h = 2,75–3,70 m)</text>
+
+                    <rect x="${px(-1.10)}" y="${pz(3.65)}" width="122" height="34" rx="5" fill="rgba(255,255,255,0.92)" stroke="#0f172a" stroke-width="1.2"/>
+                    <text x="${px(-1.10) + 61}" y="${pz(3.65) + 14}" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">1/2 SYPIALNIA</text>
+                    <text x="${px(-1.10) + 61}" y="${pz(3.65) + 27}" text-anchor="middle" font-size="9.5" fill="#334155">14,9 m² (Okno SW)</text>
+                </g>
+            `;
+
+            // WARSTWA: TRASY PRZEWODÓW I RUR W 2D
+            if (showRoutes) {
+                if (showElec) {
+                    // Linie obwodów gniazd (niebieskie przerywane)
+                    svg += `<polyline points="${px(2.38)},${pz(-3.95)} ${px(2.38)},${pz(-2.95)} ${px(2.38)},${pz(-1.65)}" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5 3"/>`;
+                    svg += `<polyline points="${px(2.38)},${pz(-3.95)} ${px(-2.38)},${pz(-3.75)} ${px(-2.38)},${pz(-1.45)}" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="4 4"/>`;
+                    svg += `<polyline points="${px(2.38)},${pz(-3.95)} ${px(2.38)},${pz(0.98)} ${px(2.05)},${pz(4.50)} ${px(-0.25)},${pz(4.50)}" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="4 4"/>`;
+                }
+                if (showLight) {
+                    // Linie obwodów oświetlenia (pomarańczowe)
+                    svg += `<polyline points="${px(2.15)},${pz(-4.50)} ${px(0)},${pz(-3.52)} ${px(-0.15)},${pz(-2.60)} ${px(-0.15)},${pz(-1.65)} ${px(-0.15)},${pz(-0.70)} ${px(0.85)},${pz(1.17)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 3"/>`;
+                    svg += `<polyline points="${px(1.05)},${pz(1.43)} ${px(0)},${pz(2.64)} ${px(-1.15)},${pz(1.43)} ${px(0.45)},${pz(1.43)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 3"/>`;
+                }
+                if (showHvac) {
+                    // Rury chłodnicze Multisplit (cyjan) + skropliny (niebieska strzałka na zewnątrz)
+                    svg += `<polyline points="${px(-1.55)},${pz(-5.15)} ${px(-1.55)},${pz(-4.52)} ${px(-1.05)},${pz(1.04)}" fill="none" stroke="#06b6d4" stroke-width="2.5"/>`;
+                    svg += `<polyline points="${px(-1.45)},${pz(-5.15)} ${px(-1.45)},${pz(-4.52)} ${px(1.68)},${pz(1.56)}" fill="none" stroke="#06b6d4" stroke-width="2.5"/>`;
+                    // Odpływ skroplin grawitacyjny
+                    svg += `<line x1="${px(-1.45)}" y1="${pz(1.12)}" x2="${px(-3.10)}" y2="${pz(1.12)}" stroke="#0284c7" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#arrowCyan)"/>`;
+                    svg += `<line x1="${px(2.08)}" y1="${pz(1.48)}" x2="${px(3.15)}" y2="${pz(1.48)}" stroke="#0284c7" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#arrowCyan)"/>`;
+                }
+            }
+
+            // WARSTWA: ELEMENTY INSTALACYJNE (GNIAZDA, WŁĄCZNIKI, LAMPY, KLIMATYZACJA)
+            MEP_ITEMS.forEach(item => {
+                if (item.category === 'elec' && !showElec) return;
+                if (item.category === 'light' && !showLight) return;
+                if (item.category === 'hvac' && !showHvac) return;
+
+                const ix = px(item.x);
+                const iz = pz(item.z);
+                let elSvg = '';
+
+                if (item.type === 'panel') {
+                    elSvg = `<rect x="${ix - 7}" y="${iz - 16}" width="14" height="32" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.5"/>
+                             ${showLabels ? `<text x="${ix + 12}" y="${iz - 4}" font-size="9" font-weight="bold" fill="#1e3a8a">RN (h=150)</text>` : ''}`;
+                } else if (item.type === 'co_panel') {
+                    elSvg = `<rect x="${ix - 7}" y="${iz + 18}" width="14" height="28" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+                             ${showLabels ? `<text x="${ix + 12}" y="${iz + 34}" font-size="9" font-weight="bold" fill="#334155">RCO (h=50)</text>` : ''}`;
+                } else if (item.type === 'socket' || item.type === 'shutter') {
+                    elSvg = `<circle cx="${ix}" cy="${iz}" r="7.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+                             <circle cx="${ix - 2.5}" cy="${iz}" r="1.4" fill="#fff"/><circle cx="${ix + 2.5}" cy="${iz}" r="1.4" fill="#fff"/>
+                             ${showLabels ? `<text x="${ix + 10}" y="${iz + 3}" font-size="8.5" font-weight="bold" fill="#1d4ed8">${item.id} (${item.heightLabel.replace('h = ', '')})</text>` : ''}`;
+                } else if (item.type === 'floor_socket') {
+                    elSvg = `<rect x="${ix - 8}" y="${iz - 8}" width="16" height="16" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+                             <circle cx="${ix}" cy="${iz}" r="3" fill="#ffffff"/>
+                             ${showLabels ? `<text x="${ix + 12}" y="${iz + 4}" font-size="8.5" font-weight="bold" fill="#1d4ed8">G8 (posadzka)</text>` : ''}`;
+                } else if (item.type === 'switch') {
+                    elSvg = `<rect x="${ix - 7}" y="${iz - 7}" width="14" height="14" rx="2" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
+                             <line x1="${ix - 4}" y1="${iz + 4}" x2="${ix + 4}" y2="${iz - 4}" stroke="#fff" stroke-width="1.5"/>
+                             ${showLabels ? `<text x="${ix - 10}" y="${iz - 10}" text-anchor="end" font-size="8.5" font-weight="bold" fill="#b45309">${item.id}</text>` : ''}`;
+                } else if (item.type === 'pendant') {
+                    elSvg = `<circle cx="${ix}" cy="${iz}" r="10" fill="#fef08a" stroke="#d97706" stroke-width="2"/>
+                             <line x1="${ix - 7}" y1="${iz - 7}" x2="${ix + 7}" y2="${iz + 7}" stroke="#d97706" stroke-width="1.5"/>
+                             <line x1="${ix - 7}" y1="${iz + 7}" x2="${ix + 7}" y2="${iz - 7}" stroke="#d97706" stroke-width="1.5"/>
+                             ${showLabels ? `<text x="${ix + 14}" y="${iz + 3}" font-size="8.5" font-weight="bold" fill="#b45309">${item.id}</text>` : ''}`;
+                } else if (item.type === 'track') {
+                    const tw = (item.id === 'S3' ? 2.80 : 3.00) * S;
+                    elSvg = `<line x1="${ix - tw / 2}" y1="${iz}" x2="${ix + tw / 2}" y2="${iz}" stroke="#f59e0b" stroke-width="3.5"/>
+                             <circle cx="${ix - tw * 0.35}" cy="${iz}" r="4.5" fill="#fff" stroke="#d97706" stroke-width="2"/>
+                             <circle cx="${ix + tw * 0.35}" cy="${iz}" r="4.5" fill="#fff" stroke="#d97706" stroke-width="2"/>
+                             ${showLabels ? `<text x="${ix + tw / 2 + 6}" y="${iz + 3}" font-size="8.5" font-weight="bold" fill="#b45309">${item.id}</text>` : ''}`;
+                } else if (item.type === 'sconce') {
+                    elSvg = `<circle cx="${ix}" cy="${iz + 6}" r="6.5" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+                             ${showLabels ? `<text x="${ix}" y="${iz + 21}" text-anchor="middle" font-size="8" font-weight="bold" fill="#b45309">${item.id}</text>` : ''}`;
+                } else if (item.type === 'ac_outdoor') {
+                    elSvg = `<rect x="${ix - 32}" y="${iz - 14}" width="64" height="28" rx="3" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+                             <text x="${ix}" y="${iz + 4}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#155e75">JZ MULTISPLIT</text>`;
+                } else if (item.type === 'ac_indoor') {
+                    elSvg = `<rect x="${ix - 30}" y="${iz - 8}" width="60" height="16" rx="3" fill="#ecfeff" stroke="#06b6d4" stroke-width="2"/>
+                             <text x="${ix}" y="${iz + 3}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#0e7490">${item.id} (h=235)</text>`;
+                }
+
+                svg += wrapMepSvg(item.id, elSvg);
+            });
+
+            // LINIE WYMIAROWE ARCHITEKTONICZNE (ZGODNE Z RZUTEM)
+            svg += `
+                <g stroke="#0f172a" stroke-width="1" fill="#0f172a" font-size="10" font-family="JetBrains Mono, monospace">
+                    <!-- Wymiary pionowe po lewej (Długość 992, 570, 310) -->
+                    <line x1="75" y1="${pz(-4.96)}" x2="75" y2="${pz(4.96)}"/>
+                    <text x="68" y="${pz(0)}" text-anchor="middle" transform="rotate(-90 68 ${pz(0)})" font-weight="bold">992 cm (Dł. zewn.)</text>
+
+                    <line x1="105" y1="${pz(-4.52)}" x2="105" y2="${pz(1.18)}"/>
+                    <text x="99" y="${pz(-1.67)}" text-anchor="middle" transform="rotate(-90 99 ${pz(-1.67)})">570 cm (Jadalnia)</text>
+
+                    <line x1="105" y1="${pz(1.42)}" x2="105" y2="${pz(4.52)}"/>
+                    <text x="99" y="${pz(2.97)}" text-anchor="middle" transform="rotate(-90 99 ${pz(2.97)})">310 cm (Sypialnia)</text>
+
+                    <!-- Wymiary poziome na dole (Szerokość 570, 482) -->
+                    <line x1="${px(-2.41)}" y1="885" x2="${px(2.41)}" y2="885"/>
+                    <text x="${px(0)}" y="879" text-anchor="middle">482 cm (Szer. wewn.)</text>
+
+                    <line x1="${px(-2.85)}" y1="915" x2="${px(2.85)}" y2="915"/>
+                    <text x="${px(0)}" y="909" text-anchor="middle" font-weight="bold">570 cm (Szer. zewn.)</text>
+                </g>
+
+                <!-- LEGENDA TECHNICZNA PO PRAWEJ STRONIE ARKUSZA -->
+                <g transform="translate(745, 55)">
+                    <rect x="0" y="0" width="395" height="865" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <rect x="0" y="0" width="395" height="36" rx="10" fill="#0f172a"/>
+                    <text x="197" y="23" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">LEGENDA INSTALACJI I ZESTAWIENIE</text>
+
+                    <!-- Symbole -->
+                    <g transform="translate(20, 58)" font-size="10.5" fill="#1e293b">
+                        <circle cx="10" cy="0" r="7.5" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>
+                        <text x="28" y="4" font-weight="bold">G1–G14: Gniazdo podwójne 230V (IP20/IP44)</text>
+
+                        <rect x="2" y="20" width="16" height="16" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>
+                        <text x="28" y="32" font-weight="bold">G8: Gniazdo podłogowe 2×230V + RJ45 (posadzka)</text>
+
+                        <rect x="3" y="48" width="14" height="14" rx="2" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+                        <text x="28" y="59" font-weight="bold">W1–W6: Włącznik schodowy / krzyżowy (h=110 / 68)</text>
+
+                        <circle cx="10" cy="86" r="9" fill="#fef08a" stroke="#d97706" stroke-width="2"/>
+                        <text x="28" y="90" font-weight="bold">L1–L3: Lampa wisząca nad stołem (h=160 cm)</text>
+
+                        <line x1="0" y1="114" x2="22" y2="114" stroke="#f59e0b" stroke-width="3.5"/>
+                        <text x="28" y="118" font-weight="bold">S1–S3: Szyna 3F/magnetyczna na jętce (h=320 cm)</text>
+
+                        <rect x="0" y="134" width="22" height="14" rx="2" fill="#ecfeff" stroke="#06b6d4" stroke-width="2"/>
+                        <text x="28" y="145" font-weight="bold">JZ / JW1 / JW2: Klimatyzacja Multisplit + skropliny</text>
+                    </g>
+
+                    <!-- Tabela wysokości i obwodów -->
+                    <g transform="translate(18, 235)" font-size="9.8" fill="#334155">
+                        <text x="0" y="0" font-size="11" font-weight="bold" fill="#0f172a">WYKAZ PUNKTÓW I WYSOKOŚCI MONTAŻU:</text>
+                        <line x1="0" y1="6" x2="358" y2="6" stroke="#94a3b8"/>
+
+                        <text x="0" y="24" font-weight="bold" fill="#1d4ed8">JADALNIA / SALON 1/1 (27,5 m²):</text>
+                        <text x="0" y="40">• RN (h=150 cm) + RCO (h=50 cm) — ściana prawa SE</text>
+                        <text x="0" y="55">• G1, G2 (h=105 cm) — nad blatem bufetu (obwód OB4)</text>
+                        <text x="0" y="70">• G3 (h=30 cm) pod bufetem; G4 (h=30 cm) przy przejściu 170</text>
+                        <text x="0" y="85">• G5, G6 (h=30 cm) przy kanapie/fotelu NW; G7 (h=30 cm) NE</text>
+                        <text x="0" y="100">• G8 (h=0 cm) — puszka podłogowa pod stołem 280×105 cm</text>
+                        <text x="0" y="115">• L1, L2, L3 (h=160 cm) — 3 lampy nad stołem (co 95 cm)</text>
+                        <text x="0" y="130">• S1, S2 (h=320 cm) — szyny reflektorów na jętkach #2 i #5</text>
+                        <text x="0" y="145">• JW1 (h=235 cm, 3,5 kW) — ściana B, nadmuch ponad stołem</text>
+
+                        <text x="0" y="172" font-weight="bold" fill="#1d4ed8">SYPIALNIA / GABINET 1/2 (14,9 m² — Okno SW):</text>
+                        <text x="0" y="188">• G9, G10 (h=68 cm) — po obu stronach łóżka nad szafkami</text>
+                        <text x="0" y="203">• G11, G12 (h=30 cm + RJ45) pod biurkiem; G13 (h=95 cm) nad</text>
+                        <text x="0" y="218">• G14 (h=30 cm) pod oknem SW + R1 (h=215 cm) roleta SW</text>
+                        <text x="0" y="233">• S3 (h=320 cm) — szyna na jętce #8 + K1, K2 (h=145 cm)</text>
+                        <text x="0" y="248">• JW2 (h=235 cm, 2,5 kW) — ściana B (z dala od łóżka)</text>
+
+                        <text x="0" y="276" font-weight="bold" fill="#0e7490">KLIMATYZACJA MULTISPLIT I STRONY ŚWIATA:</text>
+                        <text x="0" y="292">• JZ (5,3–6,0 kW) ustawiona od strony północno-wschodniej NE</text>
+                        <text x="0" y="307">  (praca w cieniu, brak hałasu przy oknie sypialni SW).</text>
+                        <text x="0" y="322">• Odprowadzenie skroplin grawitacyjne ze spadkiem 1,5%</text>
+                        <text x="0" y="337">  w bruzdach ściennych na zewnątrz (bez pompki skroplin).</text>
+                        <text x="0" y="352">• Przewody oświetleniowe prowadzone nad zabudową GK</text>
+                        <text x="0" y="367">  przed jej montażem (brak kabli na odsłoniętych jętkach).</text>
+                    </g>
+
+                    <!-- Tabelka obwodów -->
+                    <g transform="translate(18, 630)" font-size="9.5" fill="#1e293b">
+                        <rect x="0" y="0" width="358" height="215" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+                        <text x="10" y="18" font-weight="bold" fill="#0f172a">PODZIAŁ OBWODÓW W ROZDZIELNICY RN:</text>
+                        <text x="10" y="36">OB1: Oświetlenie Jadalnia 1/1 (3×1,5 mm², B10)</text>
+                        <text x="10" y="53">OB2: Oświetlenie Sypialnia 1/2 (3×1,5 mm², B10)</text>
+                        <text x="10" y="70">OB3: Gniazda ogólne 1/1 + podłogowe G8 (3×2,5 mm², B16)</text>
+                        <text x="10" y="87">OB4: Gniazda bufetowe G1, G2 — ekspres/kawa (3×2,5, B16)</text>
+                        <text x="10" y="104">OB5: Gniazda Sypialnia + Biurko G9–G14 (3×2,5 mm², B16)</text>
+                        <text x="10" y="121">OB6: Klimatyzacja Multisplit JZ (3×2,5 mm², C16)</text>
+                        <text x="10" y="138">OB7: Szafka rozdzielacza CO (3×1,5 mm², B10)</text>
+                        <text x="10" y="155">OB8: Roleta SW (R1) + oświetlenie tarasowe (3×1,5 mm², B10)</text>
+                        <text x="10" y="180" font-size="9" fill="#64748b">Kliknij dowolny symbol na rzucie, aby otworzyć kartę elementu.</text>
+                    </g>
+                </g>
+            </svg>`;
+
+            document.getElementById('plan-svg-target').innerHTML = svg;
+            bindCadEvents('plan', 'svg-plan');
+        }
+
+        // ----------------------------------------------------------------------------
+        // B. PRZEKRÓJ PODŁUŻNY A-A (PRZEZ JADALNIĘ 1/1 I SYPIALNIĘ 1/2)
+        // ----------------------------------------------------------------------------
+        function renderSectionAA2D() {
+            const showElec = document.getElementById('chk-elec').checked;
+            const showLight = document.getElementById('chk-light').checked;
+            const showHvac = document.getElementById('chk-hvac').checked;
+            const showFurn = document.getElementById('chk-furn').checked;
+            const showTies = document.getElementById('chk-ties').checked;
+
+            const S = 88; // 1 m = 88 px
+            const ox = 560; // środek budynku Z = 0
+            const oy = 560; // poziom podłogi ±0.00 m
+            const pz = (z) => ox + z * S;
+            const py = (y) => oy - y * S;
+
+            let svg = `<svg id="svg-secaa" viewBox="0 0 1160 760" class="w-full h-full max-w-full max-h-full">
+                <rect x="15" y="15" width="1130" height="730" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                <text x="40" y="48" font-size="15" font-weight="bold" fill="#0f172a">PRZEKRÓJ PODŁUŻNY A–A (SKALA 1:50) — WIDOK W KIERUNKU WSCHODNIM (SE)</text>
+                <text x="40" y="66" font-size="11" fill="#475569">Po lewej: Jadalnia 1/1 (NE) | Środek: Ściana działowa B z JW1 i JW2 | Po prawej: Sypialnia 1/2 (SW)</text>
+
+                <!-- GRUNT I FUNDAMENTY -->
+                <rect x="40" y="${py(-0.36)}" width="1080" height="80" fill="#e2e8f0"/>
+                <line x1="40" y1="${py(-0.36)}" x2="1120" y2="${py(-0.36)}" stroke="#475569" stroke-width="2"/>
+                <!-- Płyta fundamentowa i podłoga ±0.00 -->
+                <rect x="${pz(-4.96)}" y="${py(0.00)}" width="${9.92 * S}" height="${0.36 * S}" fill="#94a3b8" stroke="#0f172a" stroke-width="1.5"/>
+                <line x1="${pz(-4.96)}" y1="${py(0.00)}" x2="${pz(4.96)}" y2="${py(0.00)}" stroke="#0f172a" stroke-width="2.5"/>
+
+                <!-- DACH KATEDRALNY (Kalenica zewn. +3.85 m, płyta GK +3.70 m) -->
+                <rect x="${pz(-5.46)}" y="${py(3.85)}" width="${10.92 * S}" height="${0.15 * S}" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+                <!-- Zabudowa GK od wewnątrz (+3.70 m) -->
+                <rect x="${pz(-4.52)}" y="${py(3.70)}" width="${9.04 * S}" height="${0.04 * S}" fill="#f8fafc" stroke="#0284c7" stroke-width="1.5"/>
+                <text x="${pz(-2.2)}" y="${py(3.76)}" font-size="9.5" font-weight="bold" fill="#0284c7">SUFIT KATEDRALNY Z PŁYT GK (+3,70 m w kalenicy)</text>
+
+                <!-- ŚCIANY SZCZYTOWE C (NE po lewej) i A (SW po prawej) -->
+                <rect x="${pz(-4.96)}" y="${py(3.70)}" width="${0.44 * S}" height="${3.70 * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${pz(4.52)}" y="${py(3.70)}" width="${0.44 * S}" height="${3.70 * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>
+
+                <!-- ŚCIANA DZIAŁOWA B (Z = 1.30 m, grubość 0.24 m aż do sufitu GK +3.70 m) -->
+                <rect x="${pz(1.18)}" y="${py(3.70)}" width="${0.24 * S}" height="${3.70 * S}" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
+                <!-- Drzwi 80x205 w tle -->
+                <rect x="${pz(1.22)}" y="${py(2.05)}" width="${0.16 * S}" height="${2.05 * S}" fill="#fef3c7" stroke="#92400e" stroke-dasharray="4 2"/>
+
+                <!-- OKNO SW 180x120 (hp=90) w ścianie A oraz DRZWI NE 180x210 w ścianie C -->
+                <rect x="${pz(4.56)}" y="${py(2.10)}" width="${0.36 * S}" height="${1.20 * S}" fill="#bae6fd" stroke="#0284c7" stroke-width="1.8"/>
+                <rect x="${pz(-4.92)}" y="${py(2.10)}" width="${0.36 * S}" height="${2.10 * S}" fill="#bae6fd" stroke="#0284c7" stroke-width="1.8"/>
+            `;
+
+            // 9 ODSŁONIĘTYCH JĘTEK (10x20 cm, spód +3.22 m, góra +3.42 m)
+            if (showTies) {
+                const zStart = -5.28, zStep = 10.56 / 12;
+                for (let i = 0; i <= 12; i++) {
+                    const zp = zStart + i * zStep;
+                    if (zp > -4.45 && zp < 4.45 && Math.abs(zp - 1.30) > 0.18) {
+                        svg += `<rect x="${pz(zp - 0.05)}" y="${py(3.42)}" width="${0.10 * S}" height="${0.20 * S}" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>`;
+                    }
+                }
+                svg += `<text x="${pz(-1.76)}" y="${py(3.48)}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#92400e">Odsłonięte jętki 10×20 cm (spód +3,22 m)</text>`;
+            }
+
+            // UMEBLOWANIE W PRZEKROJU A-A
+            if (showFurn) {
+                // Stół 280 cm w Jadalni (Z od -3.05 do -0.25, wys. 0.76 m) + krzesła
+                svg += `<rect x="${pz(-3.05)}" y="${py(0.76)}" width="${2.80 * S}" height="${0.06 * S}" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
+                        <rect x="${pz(-2.90)}" y="${py(0.70)}" width="${0.08 * S}" height="${0.70 * S}" fill="#334155"/>
+                        <rect x="${pz(-0.48)}" y="${py(0.70)}" width="${0.08 * S}" height="${0.70 * S}" fill="#334155"/>
+                        <text x="${pz(-1.65)}" y="${py(0.84)}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#78350f">STÓŁ JADALNIANY 280 cm (12 os.)</text>`;
+
+                // Łóżko 200 cm w Sypialni (Z od 1.45 do 3.45)
+                svg += `<rect x="${pz(1.45)}" y="${py(0.55)}" width="${2.00 * S}" height="${0.55 * S}" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+                        <rect x="${pz(1.45)}" y="${py(0.95)}" width="${0.10 * S}" height="${0.95 * S}" fill="#92400e"/>
+                        <text x="${pz(2.45)}" y="${py(0.64)}" text-anchor="middle" font-size="9.5" fill="#334155">ŁÓŻKO 200 cm</text>`;
+            }
+
+            // OŚWIETLENIE W PRZEKROJU A-A (3 lampy nad stołem h=1.60 m, szyny S1, S2, S3 na h=3.20 m, kinkiet K1 h=1.45 m)
+            if (showLight) {
+                [-2.60, -1.65, -0.70].forEach((lz, idx) => {
+                    svg += wrapMepSvg(`L${idx + 1}`, `
+                        <line x1="${pz(lz)}" y1="${py(3.70)}" x2="${pz(lz)}" y2="${py(1.65)}" stroke="#0f172a" stroke-width="1.5"/>
+                        <polygon points="${pz(lz)},${py(1.72)} ${pz(lz - 0.16)},${py(1.56)} ${pz(lz + 0.16)},${py(1.56)}" fill="#f59e0b" stroke="#78350f" stroke-width="1.2"/>
+                        <text x="${pz(lz)}" y="${py(1.42)}" text-anchor="middle" font-size="9" font-weight="bold" fill="#b45309">L${idx + 1} (h=160)</text>
+                    `);
+                });
+                // Szyny S1, S2, S3
+                [
+                    { id: 'S1', z: -3.52 }, { id: 'S2', z: -0.88 }, { id: 'S3', z: 2.64 }
+                ].forEach(tr => {
+                    svg += wrapMepSvg(tr.id, `
+                        <rect x="${pz(tr.z - 0.08)}" y="${py(3.22)}" width="${0.16 * S}" height="${0.08 * S}" fill="#0f172a"/>
+                        <circle cx="${pz(tr.z)}" cy="${py(3.12)}" r="4.5" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+                        <text x="${pz(tr.z)}" y="${py(2.96)}" text-anchor="middle" font-size="9" font-weight="bold" fill="#b45309">${tr.id}</text>
+                    `);
+                });
+                // Kinkiet K1 przy łóżku (h=1.45 m)
+                svg += wrapMepSvg('K1', `
+                    <circle cx="${pz(1.50)}" cy="${py(1.45)}" r="6" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+                    <text x="${pz(1.62)}" y="${py(1.42)}" font-size="9" font-weight="bold" fill="#b45309">K1 (h=145)</text>
+                `);
+            }
+
+            // ELEKTRYKA W PRZEKROJU A-A (G8 podłogowe, G14 pod oknem, R1 roleta SW h=215, RN h=150)
+            if (showElec) {
+                svg += wrapMepSvg('G8', `
+                    <rect x="${pz(-1.73)}" y="${py(0.05)}" width="14" height="6" fill="#2563eb"/>
+                    <text x="${pz(-1.65)}" y="${py(0.14)}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#1d4ed8">G8 (posadzka)</text>
+                `);
+                svg += wrapMepSvg('R1', `
+                    <circle cx="${pz(4.48)}" cy="${py(2.15)}" r="6" fill="#2563eb" stroke="#fff" stroke-width="1.2"/>
+                    <text x="${pz(4.36)}" y="${py(2.18)}" text-anchor="end" font-size="9" font-weight="bold" fill="#1d4ed8">R1 Roleta SW (h=215)</text>
+                `);
+                svg += wrapMepSvg('G14', `
+                    <circle cx="${pz(4.48)}" cy="${py(0.30)}" r="6" fill="#2563eb" stroke="#fff" stroke-width="1.2"/>
+                    <text x="${pz(4.36)}" y="${py(0.33)}" text-anchor="end" font-size="9" font-weight="bold" fill="#1d4ed8">G14 (h=30)</text>
+                `);
+            }
+
+            // KLIMATYZACJA W PRZEKROJU A-A (JZ na zewnątrz NE, JW1 i JW2 na ścianie działowej B na h=235 cm)
+            if (showHvac) {
+                svg += wrapMepSvg('JZ', `
+                    <rect x="${pz(-5.42)}" y="${py(0.80)}" width="${0.38 * S}" height="${0.68 * S}" fill="#cffafe" stroke="#0891b2" stroke-width="1.8"/>
+                    <text x="${pz(-5.23)}" y="${py(0.90)}" text-anchor="middle" font-size="9" font-weight="bold" fill="#155e75">JZ (NE)</text>
+                `);
+                svg += wrapMepSvg('JW1', `
+                    <rect x="${pz(0.96)}" y="${py(2.63)}" width="${0.22 * S}" height="${0.28 * S}" rx="2" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.8"/>
+                    <path d="M ${pz(0.92)} ${py(2.45)} Q ${pz(0.2)} ${py(2.35)} ${pz(-0.8)} ${py(2.15)}" fill="none" stroke="#06b6d4" stroke-dasharray="4 3" stroke-width="1.6"/>
+                    <text x="${pz(0.88)}" y="${py(2.70)}" text-anchor="end" font-size="9" font-weight="bold" fill="#0e7490">JW1 3,5kW (h=235)</text>
+                `);
+                svg += wrapMepSvg('JW2', `
+                    <rect x="${pz(1.42)}" y="${py(2.63)}" width="${0.22 * S}" height="${0.28 * S}" rx="2" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.8"/>
+                    <path d="M ${pz(1.68)} ${py(2.45)} Q ${pz(2.3)} ${py(2.35)} ${pz(3.1)} ${py(2.15)}" fill="none" stroke="#06b6d4" stroke-dasharray="4 3" stroke-width="1.6"/>
+                    <text x="${pz(1.70)}" y="${py(2.70)}" text-anchor="start" font-size="9" font-weight="bold" fill="#0e7490">JW2 2,5kW (h=235)</text>
+                `);
+            }
+
+            // RZĘDNE WYSOKOŚCIOWE PO PRAWEJ STRONIE PRZEKROJU
+            const rx = 1045;
+            [
+                { y: 3.85, t: '+3,85 m (Kalenica)' },
+                { y: 3.70, t: '+3,70 m (Sufit GK)' },
+                { y: 3.22, t: '+3,22 m (Spód jętek)' },
+                { y: 2.35, t: '+2,35 m (Klimatyzatory)' },
+                { y: 1.60, t: '+1,60 m (Lampy L1-L3)' },
+                { y: 0.90, t: '+0,90 m (Parapet SW)' },
+                { y: 0.00, t: '±0,00 m (Posadzka)' },
+                { y: -0.36, t: '-0,36 m (Teren)' }
+            ].forEach(lvl => {
+                svg += `
+                    <line x1="1010" y1="${py(lvl.y)}" x2="${rx}" y2="${py(lvl.y)}" stroke="#64748b" stroke-dasharray="3 3"/>
+                    <text x="${rx + 5}" y="${py(lvl.y) + 3}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="bold" fill="#0f172a">${lvl.t}</text>
+                `;
+            });
+
+            svg += `</svg>`;
+            document.getElementById('secaa-svg-target').innerHTML = svg;
+            bindCadEvents('secaa', 'svg-secaa');
+        }
+
+        // ----------------------------------------------------------------------------
+        // C. PRZEKRÓJ POPRZECZNY B-B (PRZEZ JADALNIĘ — OŚ STOŁU 105 CM I PORTAL 170 CM)
+        // ----------------------------------------------------------------------------
+        function renderSectionBB2D() {
+            const showElec = document.getElementById('chk-elec').checked;
+            const showLight = document.getElementById('chk-light').checked;
+            const showFurn = document.getElementById('chk-furn').checked;
+            const showTies = document.getElementById('chk-ties').checked;
+
+            const S = 115; // 1 m = 115 px
+            const ox = 520;
+            const oy = 580;
+            const px = (x) => ox + x * S;
+            const py = (y) => oy - y * S;
+
+            let svg = `<svg id="svg-secbb" viewBox="0 0 1160 760" class="w-full h-full max-w-full max-h-full">
+                <rect x="15" y="15" width="1130" height="730" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                <text x="40" y="48" font-size="15" font-weight="bold" fill="#0f172a">PRZEKRÓJ POPRZECZNY B–B PRZEZ JADALNIĘ 1/1 (SKALA 1:40)</text>
+                <text x="40" y="66" font-size="11" fill="#475569">Po lewej: Ściana NW (Okno 200×210 + Kanapa) | Środek: Dach katedralny GK 12° + Stół 105 cm | Po prawej: Ściana SE (Otwarte przejście 170 cm + Bufet G1/G2)</text>
+
+                <!-- GRUNT I FUNDAMENT -->
+                <rect x="60" y="${py(-0.36)}" width="920" height="85" fill="#e2e8f0"/>
+                <line x1="60" y1="${py(-0.36)}" x2="980" y2="${py(-0.36)}" stroke="#475569" stroke-width="2"/>
+                <rect x="${px(-2.85)}" y="${py(0.00)}" width="${5.70 * S}" height="${0.36 * S}" fill="#94a3b8" stroke="#0f172a" stroke-width="1.8"/>
+                <line x1="${px(-2.85)}" y1="${py(0.00)}" x2="${px(2.85)}" y2="${py(0.00)}" stroke="#0f172a" stroke-width="2.5"/>
+
+                <!-- ŚCIANY BOCZNE (Lewej NW X=-2.85..-2.41 oraz Prawej SE X=+2.41..+2.85) -->
+                <!-- Lewa ściana z oknem 200x210 -->
+                <rect x="${px(-2.85)}" y="${py(2.80)}" width="${0.44 * S}" height="${2.80 * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="${px(-2.72)}" y="${py(2.10)}" width="${0.18 * S}" height="${2.10 * S}" fill="#bae6fd" stroke="#0284c7" stroke-width="1.8"/>
+
+                <!-- Prawa ściana z OTWARTYM PRZEJŚCIEM 170x236 cm (bez stolarki, czyste nadproże na h=2.36 m) -->
+                <rect x="${px(2.41)}" y="${py(2.80)}" width="${0.44 * S}" height="${(2.80 - 2.36) * S}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>
+                <line x1="${px(2.41)}" y1="${py(2.36)}" x2="${px(2.41)}" y2="${py(0)}" stroke="#64748b" stroke-dasharray="6 3" stroke-width="1.4"/>
+                <line x1="${px(2.85)}" y1="${py(2.36)}" x2="${px(2.85)}" y2="${py(0)}" stroke="#64748b" stroke-dasharray="6 3" stroke-width="1.4"/>
+                <text x="${px(3.25)}" y="${py(1.25)}" font-size="10.5" font-weight="bold" fill="#0f172a">OTWARTE PRZEJŚCIE</text>
+                <text x="${px(3.25)}" y="${py(1.08)}" font-size="10" fill="#475569">170 × 236 cm (bez drzwi/okna)</text>
+
+                <!-- DACH KATEDRALNY 12° (Zewnętrzny +3.85 m i Płyta GK +3.70 m) -->
+                <polygon points="${px(-3.12)},${py(3.19)} ${px(0)},${py(3.85)} ${px(3.12)},${py(3.19)} ${px(3.12)},${py(3.03)} ${px(0)},${py(3.69)} ${px(-3.12)},${py(3.03)}" fill="#334155" stroke="#0f172a" stroke-width="1.6"/>
+                <!-- Zabudowa GK od wewnątrz pod kątem 12° -->
+                <polyline points="${px(-2.41)},${py(3.01)} ${px(0)},${py(3.52)} ${px(2.41)},${py(3.01)}" fill="none" stroke="#0284c7" stroke-width="4"/>
+                <text x="${px(0)}" y="${py(3.58)}" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">DACH KATEDRALNY — ZABUDOWA PŁYTAMI GK (12°)</text>
+            `;
+
+            // ODSŁONIĘTA JĘTKA (spód +3.22 m, góra +3.42 m)
+            if (showTies) {
+                svg += `
+                    <rect x="${px(-1.98)}" y="${py(3.42)}" width="${3.96 * S}" height="${0.20 * S}" fill="#d97706" stroke="#78350f" stroke-width="1.8"/>
+                    <text x="${px(0)}" y="${py(3.30)}" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">ODSŁONIĘTA DREWNIANA JĘTKA 10×20 cm (spód +3,22 m)</text>
+                `;
+            }
+
+            // UMEBLOWANIE W PRZEKROJU POPRZECZNYM B-B
+            if (showFurn) {
+                // Stół 105 cm szerokości (X=-0.15) + 2 krzesła po bokach
+                svg += `
+                    <rect x="${px(-0.675)}" y="${py(0.76)}" width="${1.05 * S}" height="${0.05 * S}" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
+                    <rect x="${px(-0.60)}" y="${py(0.71)}" width="${0.06 * S}" height="${0.71 * S}" fill="#334155"/>
+                    <rect x="${px(0.30)}" y="${py(0.71)}" width="${0.06 * S}" height="${0.71 * S}" fill="#334155"/>
+                    <!-- Krzesło lewe i prawe -->
+                    <polyline points="${px(-1.02)},${py(0.88)} ${px(-1.02)},${py(0.45)} ${px(-0.65)},${py(0.45)}" fill="none" stroke="#475569" stroke-width="3"/>
+                    <line x1="${px(-0.98)}" y1="${py(0.45)}" x2="${px(-0.98)}" y2="${py(0)}" stroke="#475569" stroke-width="2.5"/>
+                    <line x1="${px(-0.68)}" y1="${py(0.45)}" x2="${px(-0.68)}" y2="${py(0)}" stroke="#475569" stroke-width="2.5"/>
+
+                    <polyline points="${px(0.72)},${py(0.88)} ${px(0.72)},${py(0.45)} ${px(0.35)},${py(0.45)}" fill="none" stroke="#475569" stroke-width="3"/>
+                    <line x1="${px(0.68)}" y1="${py(0.45)}" x2="${px(0.68)}" y2="${py(0)}" stroke="#475569" stroke-width="2.5"/>
+                    <line x1="${px(0.38)}" y1="${py(0.45)}" x2="${px(0.38)}" y2="${py(0)}" stroke="#475569" stroke-width="2.5"/>
+                    <text x="${px(-0.15)}" y="${py(0.84)}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#78350f">STÓŁ 105 cm</text>
+
+                    <!-- Bufet / Komoda w głębi po prawej stronie (wys. 85 cm) -->
+                    <rect x="${px(1.96)}" y="${py(0.85)}" width="${0.45 * S}" height="${0.85 * S}" fill="#f1f5f9" stroke="#334155" stroke-width="1.4"/>
+                    <text x="${px(2.18)}" y="${py(0.45)}" text-anchor="middle" font-size="8.5" fill="#334155">BUFET h=85</text>
+
+                    <!-- Kanapa w głębi po lewej -->
+                    <rect x="${px(-2.38)}" y="${py(0.45)}" width="${0.80 * S}" height="${0.45 * S}" fill="#e2e8f0" stroke="#475569"/>
+                    <rect x="${px(-2.38)}" y="${py(0.82)}" width="${0.18 * S}" height="${0.82 * S}" fill="#cbd5e1" stroke="#475569"/>
+                `;
+            }
+
+            // OŚWIETLENIE W PRZEKROJU B-B
+            if (showLight) {
+                svg += wrapMepSvg('L2', `
+                    <line x1="${px(-0.15)}" y1="${py(3.52)}" x2="${px(-0.15)}" y2="${py(1.65)}" stroke="#0f172a" stroke-width="1.5"/>
+                    <polygon points="${px(-0.15)},${py(1.72)} ${px(-0.33)},${py(1.56)} ${px(0.03)},${py(1.56)}" fill="#f59e0b" stroke="#78350f" stroke-width="1.3"/>
+                    <text x="${px(-0.15)}" y="${py(1.42)}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#b45309">L1–L3 (h=160 cm / 84 cm nad stołem)</text>
+                `);
+                svg += wrapMepSvg('S2', `
+                    <rect x="${px(-1.40)}" y="${py(3.22)}" width="${2.80 * S}" height="${0.05 * S}" fill="#0f172a"/>
+                    <circle cx="${px(-1.1)}" cy="${py(3.13)}" r="5" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+                    <circle cx="${px(1.1)}" cy="${py(3.13)}" r="5" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+                    <text x="${px(1.52)}" y="${py(3.12)}" font-size="9" font-weight="bold" fill="#b45309">Szyna S2 (h=320)</text>
+                `);
+            }
+
+            // ELEKTRYKA W PRZEKROJU B-B (G1/G2 nad bufetem h=105, RN h=150, G5 przy kanapie h=30, G8 podłogowe)
+            if (showElec) {
+                svg += wrapMepSvg('G1', `
+                    <circle cx="${px(2.38)}" cy="${py(1.05)}" r="6.5" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>
+                    <text x="${px(2.26)}" y="${py(1.08)}" text-anchor="end" font-size="9" font-weight="bold" fill="#1d4ed8">G1, G2 Bufet (h=105)</text>
+                `);
+                svg += wrapMepSvg('RN', `
+                    <rect x="${px(2.33)}" y="${py(1.75)}" width="10" height="45" fill="#1d4ed8" stroke="#fff" stroke-width="1.2"/>
+                    <text x="${px(2.26)}" y="${py(1.55)}" text-anchor="end" font-size="9" font-weight="bold" fill="#1e3a8a">RN (h=150)</text>
+                `);
+                svg += wrapMepSvg('G5', `
+                    <circle cx="${px(-2.38)}" cy="${py(0.30)}" r="6.5" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>
+                    <text x="${px(-2.26)}" y="${py(0.33)}" text-anchor="start" font-size="9" font-weight="bold" fill="#1d4ed8">G5 (h=30)</text>
+                `);
+                svg += wrapMepSvg('G8', `
+                    <rect x="${px(-0.22)}" y="${py(0.05)}" width="14" height="6" fill="#2563eb"/>
+                    <text x="${px(-0.15)}" y="${py(0.14)}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#1d4ed8">G8 (posadzka)</text>
+                `);
+            }
+
+            // WYMIARY SZEROKOŚCI I WYSOKOŚCI
+            svg += `
+                <g stroke="#0f172a" stroke-width="1" fill="#0f172a" font-size="10" font-family="JetBrains Mono, monospace">
+                    <line x1="${px(-2.41)}" y1="670" x2="${px(2.41)}" y2="670"/>
+                    <text x="${px(0)}" y="663" text-anchor="middle">482 cm (Szerokość wewnętrzna)</text>
+                    <line x1="${px(-2.85)}" y1="700" x2="${px(2.85)}" y2="700"/>
+                    <text x="${px(0)}" y="693" text-anchor="middle" font-weight="bold">570 cm (Szerokość zewnętrzna)</text>
+                </g>
+            `;
+
+            svg += `</svg>`;
+            document.getElementById('secbb-svg-target').innerHTML = svg;
+            bindCadEvents('secbb', 'svg-secbb');
+        }
+
+        // ============================================================================
+        // 7. ZOOM / PAN DLA RYSUNKÓW TECHNICZNYCH 2D ORAZ INSPEKTOR ELEMENTÓW
+        // ============================================================================
+        const cadTransforms = {
+            plan: { scale: 1, x: 0, y: 0 },
+            secaa: { scale: 1, x: 0, y: 0 },
+            secbb: { scale: 1, x: 0, y: 0 }
+        };
+
+        window.resetCadZoom = function(key) {
+            cadTransforms[key] = { scale: 1, x: 0, y: 0 };
+            const svg = document.getElementById(`svg-${key}`);
+            if (svg) svg.style.transform = `translate(0px, 0px) scale(1)`;
+        };
+
+        function bindCadEvents(key, svgId) {
+            const svg = document.getElementById(svgId);
+            if (!svg) return;
+            const t = cadTransforms[key];
+            svg.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+
+            const wrapper = svg.parentElement;
+            let dragging = false, sx = 0, sy = 0;
+
+            wrapper.onwheel = (e) => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                t.scale = Math.min(Math.max(t.scale * factor, 0.6), 4.5);
+                svg.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+            };
+            wrapper.onmousedown = (e) => {
+                if (e.target.closest('.cad-clickable')) return;
+                dragging = true;
+                sx = e.clientX - t.x;
+                sy = e.clientY - t.y;
+            };
+            window.addEventListener('mousemove', (e) => {
+                if (!dragging) return;
+                t.x = e.clientX - sx;
+                t.y = e.clientY - sy;
+                svg.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+            });
+            window.addEventListener('mouseup', () => { dragging = false; });
+
+            svg.querySelectorAll('.cad-clickable').forEach(el => {
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const mepId = el.getAttribute('data-mep-id');
+                    const found = MEP_ITEMS.find(m => m.id === mepId);
+                    if (found) showMepInInspector(found);
+                });
+            });
+        }
+
+        function showMepInInspector(item) {
+            const badge = document.getElementById('insp-badge');
+            const hEl = document.getElementById('insp-height');
+            const titleEl = document.getElementById('insp-title');
+            const circEl = document.getElementById('insp-circuit');
+            const descEl = document.getElementById('insp-desc');
+
+            if (item.category === 'elec') {
+                badge.textContent = 'Instalacja Elektryczna';
+                badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30';
+            } else if (item.category === 'light') {
+                badge.textContent = 'Oświetlenie';
+                badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30';
+            } else {
+                badge.textContent = 'Klimatyzacja Multisplit';
+                badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30';
+            }
+
+            hEl.textContent = item.heightLabel;
+            titleEl.textContent = item.title;
+            circEl.textContent = `Obwód: ${item.circuit}`;
+            descEl.textContent = item.desc;
+        }
+
+        // Klikanie w elementy w przestrzeni 3D (Raycaster)
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let downPos = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            downPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes3D, false);
+            if (hits.length > 0 && hits[0].object.userData.mep) {
+                showMepInInspector(hits[0].object.userData.mep);
+            }
+        });
+
+        // ============================================================================
+        // 8. OBSŁUGA ZAKŁADEK, KAMER I PRZEŁĄCZNIKÓW WARSTW
+        // ============================================================================
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const camPresetsBox = document.getElementById('cam-presets-box');
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.dataset.tab;
+                tabButtons.forEach(b => b.classList.toggle('active', b === btn));
+                tabContents.forEach(c => c.classList.toggle('hidden', c.id !== targetId));
+                camPresetsBox.style.display = targetId === 'view-3d' ? 'block' : 'none';
+                if (targetId !== 'view-3d') renderAll2DDrawings();
+            });
+        });
+
+        // Przełączniki warstw
+        function syncLayers() {
+            const showElec = document.getElementById('chk-elec').checked;
+            const showLight = document.getElementById('chk-light').checked;
+            const showHvac = document.getElementById('chk-hvac').checked;
+            const showRoutes = document.getElementById('chk-routes').checked;
+            const showFurn = document.getElementById('chk-furn').checked;
+            const showTies = document.getElementById('chk-ties').checked;
+            const showGypsum = document.getElementById('chk-gypsum').checked;
+            const showRoof = document.getElementById('chk-roof').checked;
+            const xrayWalls = document.getElementById('chk-xray-walls').checked;
+
+            layers3D.elec.visible = showElec;
+            layers3D.light.visible = showLight;
+            layers3D.hvac.visible = showHvac;
+            layers3D.routes.visible = showRoutes;
+            layers3D.furn.visible = showFurn;
+            layers3D.ties.visible = showTies;
+            layers3D.gypsum.visible = showGypsum;
+            layers3D.roof.visible = showRoof;
+
+            matWallExt.opacity = xrayWalls ? 0.28 : 1.0;
+            matWallInt.opacity = xrayWalls ? 0.35 : 1.0;
+
+            renderAll2DDrawings();
+        }
+
+        ['chk-elec', 'chk-light', 'chk-hvac', 'chk-routes', 'chk-furn', 'chk-ties', 'chk-gypsum', 'chk-roof', 'chk-xray-walls', 'chk-labels'].forEach(id => {
+            document.getElementById(id).addEventListener('change', syncLayers);
+        });
+
+        // Szybkie kamery 3D
+        let camAnim = null;
+        function flyTo(pos, target) {
+            camAnim = {
+                sPos: camera.position.clone(),
+                ePos: new THREE.Vector3(...pos),
+                sTgt: controls.target.clone(),
+                eTgt: new THREE.Vector3(...target),
+                t0: performance.now(),
+                dur: 850
+            };
+        }
+
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const c = btn.dataset.cam;
+
+                if (c === 'exterior') {
+                    document.getElementById('chk-roof').checked = true;
+                    document.getElementById('chk-xray-walls').checked = false;
+                    syncLayers();
+                    flyTo([11.5, 7.2, -11.5], [0, 1.3, -0.3]);
+                } else if (c === 'topopen') {
+                    document.getElementById('chk-roof').checked = false;
+                    document.getElementById('chk-xray-walls').checked = false;
+                    syncLayers();
+                    flyTo([7.8, 9.5, -8.5], [0, 1.5, 0]);
+                } else if (c === 'dining') {
+                    document.getElementById('chk-roof').checked = true;
+                    document.getElementById('chk-xray-walls').checked = false;
+                    syncLayers();
+                    flyTo([-1.75, 1.65, -4.15], [0.45, 2.25, -0.45]);
+                } else if (c === 'bedroom') {
+                    document.getElementById('chk-roof').checked = true;
+                    document.getElementById('chk-xray-walls').checked = false;
+                    syncLayers();
+                    flyTo([-1.55, 1.60, 4.10], [0.55, 2.15, 1.75]);
+                } else if (c === 'portal') {
+                    document.getElementById('chk-roof').checked = true;
+                    document.getElementById('chk-xray-walls').checked = false;
+                    syncLayers();
+                    flyTo([-1.35, 1.55, -0.60], [2.40, 1.35, -1.65]);
+                }
+            });
+        });
+
+        // Sterowanie klawiaturą WSAD + Q/E
+        const keys = {};
+        window.addEventListener('keydown', e => { keys[e.code] = true; });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        function updateKeyboardMove(dt) {
+            const spd = 3.2 * dt;
+            const fwd = new THREE.Vector3();
+            camera.getWorldDirection(fwd);
+            fwd.y = 0; fwd.normalize();
+            const rgt = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+            const mv = new THREE.Vector3();
+
+            if (keys['KeyW']) mv.add(fwd);
+            if (keys['KeyS']) mv.sub(fwd);
+            if (keys['KeyD']) mv.add(rgt);
+            if (keys['KeyA']) mv.sub(rgt);
+            if (keys['KeyE']) mv.y += 1;
+            if (keys['KeyQ']) mv.y -= 1;
+
+            if (mv.lengthSq() > 0) {
+                mv.normalize().multiplyScalar(spd);
+                camera.position.add(mv);
+                controls.target.add(mv);
+                camAnim = null;
+            }
+        }
+
+        function updateLabels3D() {
+            const showLabels = document.getElementById('chk-labels').checked;
+            const showElec = document.getElementById('chk-elec').checked;
+            const showLight = document.getElementById('chk-light').checked;
+            const showHvac = document.getElementById('chk-hvac').checked;
+
+            labels3D.forEach(item => {
+                let vis = showLabels;
+                if (item.cat === 'elec' && !showElec) vis = false;
+                if (item.cat === 'light' && !showLight) vis = false;
+                if (item.cat === 'hvac' && !showHvac) vis = false;
+
+                if (!vis) {
+                    item.el.style.opacity = '0';
+                    return;
+                }
+                const p = item.pos.clone().project(camera);
+                if (p.z > 1) {
+                    item.el.style.opacity = '0';
+                } else {
+                    item.el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+                    item.el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
+                    item.el.style.opacity = '1';
+                }
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        let lastT = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastT) / 1000, 0.1);
+            lastT = now;
+
+            if (camAnim) {
+                const t = Math.min((now - camAnim.t0) / camAnim.dur, 1);
+                const ease = 1 - Math.pow(1 - t, 3);
+                camera.position.lerpVectors(camAnim.sPos, camAnim.ePos, ease);
+                controls.target.lerpVectors(camAnim.sTgt, camAnim.eTgt, ease);
+                if (t >= 1) camAnim = null;
+            }
+
+            updateKeyboardMove(dt);
+            controls.update();
+            updateLabels3D();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            syncLayers();
+            animate(performance.now());
+        };
+    </script>
+</body>
+</html>
